@@ -1,0 +1,28 @@
+# Dependencies and build output
+node_modules/
+src-tauri/target/
+src-tauri/gen/schemas/
+dist/
+
+# Generated mobile projects keep their own build folders
+src-tauri/gen/android/.gradle/
+src-tauri/gen/android/**/build/
+src-tauri/gen/apple/build/
+src-tauri/gen/apple/DerivedData/
+
+# Local settings and secrets - never commit these
+.env
+.env.*
+*.key
+*.pem
+*.p12
+*.keystore
+*.jks
+keystore.properties
+
+# Editors and systems
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp

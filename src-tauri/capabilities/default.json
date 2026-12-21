@@ -1,0 +1,11 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Permissions of the program's own pages (main windows, message windows, print windows, start window of the portable mode). Everything else goes through the program's own `api` command, which checks which window asks.",
+  "windows": ["main*", "message*", "print-*", "portable"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-set-title",
+    "core:window:allow-close"
+  ]
+}

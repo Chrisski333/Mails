@@ -1,0 +1,26 @@
+{
+  "name": "mails",
+  "productName": "AUTEVICO Bureau Mails",
+  "version": "3.4.0",
+  "private": true,
+  "description": "AUTEVICO Bureau Mails – a mail program for Windows, macOS, Linux, iOS/iPadOS and Android, inspired by Apple Mail and Mozilla Thunderbird.",
+  "license": "MIT",
+  "homepage": "https://github.com/Chrisski333/Mails",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Chrisski333/Mails.git"
+  },
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "lint": "node scripts/check-syntax.js",
+    "test": "node --test test/*.test.js && cargo test --manifest-path src-tauri/Cargo.toml",
+    "test:ui": "node --test test/*.test.js",
+    "i18n": "node scripts/gen-i18n.js",
+    "icons": "node scripts/make-icons.js"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1"
+  }
+}

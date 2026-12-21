@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>AUTEVICO Bureau Mails</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<!--
+  Static texts carry a data-i18n (text), data-i18n-title (tooltip) or
+  data-i18n-ph (placeholder) attribute with a translation key; icons are
+  inserted into elements with a data-icon attribute. See app.js → applyStatic().
+-->
+<body>
+  <div id="app">
+    <!-- Sidebar: unified inboxes, accounts and mailboxes -->
+    <aside id="sidebar">
+      <div class="drag-region"></div>
+      <!-- Group switcher: "All accounts" first, then the user's groups -->
+      <div class="group-switch">
+        <span data-icon="groups"></span>
+        <select id="group-select" data-i18n-title="groups"></select>
+        <button id="btn-groups" class="icon-btn" data-i18n-title="manageGroups"><span data-icon="edit"></span></button>
+      </div>
+      <div class="sidebar-actions">
+        <button id="btn-compose" class="primary" data-i18n-title="newMessage"><span data-icon="compose"></span><span data-i18n="new"></span></button>
+        <button id="btn-refresh" class="icon-btn" data-i18n-title="getMail"><span data-icon="refresh"></span></button>
+        <button id="btn-contacts" class="icon-btn" data-i18n-title="addressBook"><span data-icon="contacts"></span></button>
+      </div>
+      <nav id="accounts"></nav>
+      <!-- Update notice (filled by app.js when a new version is found) -->
+      <div id="update-box" class="hidden"></div>
+      <div class="sidebar-footer">
+        <button id="btn-add-account"><span data-icon="add"></span><span data-i18n="addAccount"></span></button>
+        <button id="btn-settings" class="icon-btn" data-i18n-title="settings"><span data-icon="settings"></span></button>
+      </div>
+      <!-- Drag to change the width of the sidebar (double-click: default) -->
+      <div class="splitter" id="split-side" role="separator" aria-orientation="vertical" tabindex="0" data-i18n-title="dragToResize"></div>
+    </aside>
+
+    <!-- Message list -->
+    <section id="list-pane">
+      <div class="list-header">
+        <div>
+          <h2 id="folder-title" data-i18n="welcome"></h2>
+          <span id="folder-count" class="muted"></span>
+          <!-- Sort and group the list (menu) -->
+          <button id="btn-sort" class="icon-btn" data-i18n-title="sortBy"><span data-icon="sort"></span></button>
+          <!-- Show / hide the quick filter bar (quickfilter.js) -->
+          <button id="btn-quick-filter" class="icon-btn" data-i18n-title="quickFilterBar"><span data-icon="filter"></span></button>
+        </div>
+        <div class="search-box"><span data-icon="search"></span><input id="search" type="search" data-i18n-ph="search">
+          <!-- Search scope: this folder / all folders (local full-text index) -->
+          <button id="search-scope" class="icon-btn"><span data-icon="folders"></span></button>
+          <!-- Search dialog: fields for sender, subject, dates, … (search operators) -->
+          <button id="btn-adv-search" class="icon-btn" data-i18n-title="advancedSearch"><span data-icon="tune"></span></button>
+          <!-- Save the search as a smart mailbox (shown while searching) -->
+          <button id="btn-save-search" class="icon-btn hidden" data-i18n-title="saveSearch"><span data-icon="savedSearch"></span></button></div>
+      </div>
+      <!-- Quick filter: unread, flagged, attachment, contacts, tag (quickfilter.js) -->
+      <div id="quick-filter" class="quick-filter hidden" role="toolbar" data-i18n-title="quickFilterBar"></div>
+      <!-- Shown while an account of the list has no connection -->
+      <div id="offline-note" class="offline-note hidden"><span data-icon="offline"></span><span data-i18n="offlineNote"></span></div>
+      <ul id="message-list"></ul>
+      <!-- Drag to change the width of the list (reading pane below: its height) -->
+      <div class="splitter" id="split-list" role="separator" aria-orientation="vertical" tabindex="0" data-i18n-title="dragToResize"></div>
+    </section>
+
+    <!-- Reading pane -->
+    <main id="reader">
+      <div id="reader-empty" class="empty">
+        <img src="icon.svg" alt="" class="empty-logo">
+        <span data-i18n="noMessage"></span>
+      </div>
+      <!-- Several messages selected: actions for all of them -->
+      <div id="reader-multi" class="empty hidden">
+        <img src="icon.svg" alt="" class="empty-logo">
+        <strong id="multi-count"></strong>
+        <div class="row wrap">
+          <button data-act="read"><span data-icon="read"></span><span data-i18n="markRead"></span></button>
+          <button data-act="unread"><span data-icon="unread"></span><span data-i18n="markUnread"></span></button>
+          <button data-act="flag"><span data-icon="flag"></span><span data-i18n="toggleFlag"></span></button>
+          <button data-act="tag"><span data-icon="tag"></span><span data-i18n="tags"></span></button>
+          <button data-act="archive"><span data-icon="archive"></span><span data-i18n="archive"></span></button>
+          <button data-act="snooze"><span data-icon="clock"></span><span data-i18n="snooze"></span></button>
+          <button data-act="junk"><span data-icon="junk"></span><span data-i18n="markSpam"></span></button>
+          <button data-act="notJunk" class="hidden"><span data-icon="notJunk"></span><span data-i18n="notSpam"></span></button>
+          <button data-act="delete" class="danger"><span data-icon="trash"></span><span data-i18n="delete"></span></button>
+        </div>
+        <select id="multi-move"></select>
+      </div>
+      <div id="reader-content" class="hidden">
+        <div class="toolbar">
+          <button id="btn-edit-draft" class="primary hidden"><span data-icon="edit"></span><span data-i18n="editDraft"></span></button>
+          <!-- The actions are inserted by toolbar.js, in the order and
+               place the user chose ("Edit toolbar" in its context menu). -->
+          <!-- "More actions": the entries the user moved there (toolbar.js) -->
+          <button id="btn-more-actions" class="icon-btn" data-i18n-title="moreActions"><span data-icon="more"></span></button>
+        </div>
+        <!-- Other messages of the same conversation -->
+        <div id="thread-panel" class="hidden"></div>
+        <header class="msg-header">
+          <!-- Contact photo or initials of the sender (contacts.js avatarEl) -->
+          <span id="msg-avatar"></span>
+          <h1 id="msg-subject"></h1>
+          <div class="from-line"><span id="msg-from"></span><span id="msg-check" class="sender-check hidden"></span></div>
+          <div id="msg-spoof" class="sender-spoof hidden"></div>
+          <!-- Encryption and signature (keys.js renderSecurity) -->
+          <div id="msg-security" class="security-line hidden"></div>
+          <div id="msg-to" class="muted"></div>
+          <div id="msg-date" class="muted"></div>
+          <div id="msg-prio" class="prio-note hidden"></div>
+          <!-- Tags of the message (see tags.js) -->
+          <div id="msg-tags" class="tag-pills hidden"></div>
+        </header>
+        <!-- Blocked trackers / suspicious links: always above the blue notes -->
+        <div id="msg-privacy" class="privacy-note hidden"></div>
+        <!-- The sender asks for a read receipt (see renderReceipt() in app.js) -->
+        <div id="mdn-banner" class="banner hidden">
+          <span data-icon="receipt"></span><span id="mdn-text"></span><span class="spacer"></span>
+          <button id="btn-mdn-send" data-i18n="sendReceipt"></button>
+          <button id="btn-mdn-ignore" data-i18n="ignore"></button>
+        </div>
+        <!-- Newsletter / mailing list: unsubscribe, hide the note for all
+             messages of this newsletter (for good), or close it with the X
+             for this message (until Mails restarts). -->
+        <div id="unsub-banner" class="banner hidden">
+          <span data-icon="unsubscribe"></span><span data-i18n="unsubscribeNote"></span><span class="spacer"></span>
+          <button id="btn-unsubscribe" data-i18n="unsubscribe"></button>
+          <button id="btn-hide-list" data-i18n="hideForList" data-i18n-title="hideForListTip"></button>
+          <button id="btn-unsub-close" class="icon-btn banner-close" data-i18n-title="hideNote"><span data-icon="close"></span></button>
+        </div>
+        <!-- External content blocked. "Load images" has an arrow with
+             "Always load external content from this sender"; the X hides
+             the note for this message until Mails restarts. -->
+        <div id="remote-banner" class="banner hidden">
+          <span data-i18n="remoteBlocked"></span><span class="spacer"></span>
+          <span class="split-btn">
+            <button id="btn-load-remote" data-i18n="loadImages"></button><button id="btn-remote-more" class="split-arrow" data-i18n-title="moreChoices" aria-haspopup="menu"><span data-icon="caretDown"></span></button>
+          </span>
+          <button id="btn-remote-close" class="icon-btn banner-close" data-i18n-title="hideNote"><span data-icon="close"></span></button>
+        </div>
+        <iframe id="msg-body" sandbox="allow-same-origin" title="Message"></iframe>
+        <!-- Real target of the link under the mouse (link check, see render.js) -->
+        <div id="link-status" class="link-status hidden" role="status" aria-live="polite"></div>
+        <div id="msg-attachments"></div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Generic modal container used for compose, account and settings dialogs -->
+  <dialog id="modal"></dialog>
+  <!-- Second, smaller dialog for questions asked on top of #modal -->
+  <dialog id="picker"></dialog>
+  <!-- Drag image when messages are dragged onto a folder -->
+  <div id="toast" class="hidden"></div>
+
+  <script src="bridge.js"></script>
+  <script src="vendor/purify.min.js"></script>
+  <script src="shared/i18n.js"></script>
+  <script src="shared/threads.js"></script>
+  <script src="shared/search-query.js"></script>
+  <script src="shared/toolbar.js"></script>
+  <script src="shared/sendchecks.js"></script>
+  <script src="icons.js"></script>
+  <script src="render.js"></script>
+  <script src="compose.js"></script>
+  <script src="templates.js"></script>
+  <script src="contacts.js"></script>
+  <script src="rules.js"></script>
+  <script src="tags.js"></script>
+  <script src="attachments.js"></script>
+  <script src="keys.js"></script>
+  <script src="vacation.js"></script>
+  <script src="filelink.js"></script>
+  <script src="notices.js"></script>
+  <script src="shared/help.js"></script>
+  <script src="toolbar.js"></script>
+  <script src="quickfilter.js"></script>
+  <script src="masked.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

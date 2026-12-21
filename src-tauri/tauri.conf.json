@@ -1,0 +1,116 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "AUTEVICO Bureau Mails",
+  "mainBinaryName": "mails",
+  "version": "3.4.0",
+  "identifier": "com.autevico.bureau.mails",
+  "build": {
+    "frontendDist": "../ui"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": {
+      "csp": {
+        "default-src": "'self'",
+        "script-src": "'self'",
+        "style-src": "'self' 'unsafe-inline'",
+        "img-src": "'self' data: blob: https: http:",
+        "font-src": "'self' data:",
+        "frame-src": "'self' about: data: blob:",
+        "media-src": "'self' blob:",
+        "connect-src": "ipc: http://ipc.localhost",
+        "object-src": "'none'",
+        "base-uri": "'none'",
+        "form-action": "'none'"
+      },
+      "freezePrototype": true,
+      "dangerousDisableAssetCspModification": [
+        "style-src"
+      ]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "publisher": "AUTEVICO",
+    "copyright": "Copyright © AUTEVICO Bureau Mails contributors",
+    "category": "Productivity",
+    "shortDescription": "Mail program",
+    "longDescription": "AUTEVICO Bureau Mails is a mail program for Gmail, Outlook.com, Microsoft 365, iCloud, Fastmail and every IMAP or POP3 provider, with an address book, encryption and rules.",
+    "targets": "all",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "fileAssociations": [
+      {
+        "ext": [
+          "eml"
+        ],
+        "name": "E-Mail message",
+        "description": "E-Mail message",
+        "mimeType": "message/rfc822",
+        "role": "Viewer",
+        "rank": "Alternate"
+      }
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "both"
+      }
+    },
+    "linux": {
+      "deb": {
+        "depends": [
+          "libwebkit2gtk-4.1-0",
+          "libgtk-3-0",
+          "libsecret-1-0"
+        ]
+      },
+      "rpm": {
+        "depends": [
+          "webkit2gtk4.1",
+          "libsecret"
+        ]
+      }
+    },
+    "macOS": {
+      "minimumSystemVersion": "11.0"
+    },
+    "iOS": {
+      "minimumSystemVersion": "15.0"
+    },
+    "android": {
+      "minSdkVersion": 26
+    }
+  },
+  "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": [
+          "mailto"
+        ]
+      },
+      "mobile": [
+        {
+          "scheme": [
+            "mailto"
+          ],
+          "appLink": false
+        }
+      ]
+    },
+    "updater": {
+      "pubkey": "",
+      "endpoints": [
+        "https://github.com/Chrisski333/Mails/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}
