@@ -1,4 +1,6 @@
 pub mod mime;
+pub mod rules;
+pub mod checks;
 pub mod cache;
 pub mod backend;
 pub mod jmap;

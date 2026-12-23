@@ -927,3 +927,31 @@ mod tests {
         assert_eq!(uid_set(&[5, 1, 2, 3, 9, 10]), "1:3,5,9:10");
     }
 }
+
+/// Push notification of new mail (IMAP IDLE, RFC 2177) on a connection of
+/// its own: returns when the connection ends, so the caller can retry.
+/// `notify` is called whenever the inbox holds more messages than before.
+pub async fn watch_inbox(app: &AppHandle, account: &Value, notify: &(dyn Fn() + Send + Sync)) -> ApiResult<()> {
+    let host = host_of(account);
+    let mut session = connect(app, account).await?.session;
+    let mut exists = session.examine("INBOX").await.map_err(|e| ApiError::new(e.to_string(), "IMAP"))?.exists;
+    loop {
+        let mut idle = session.idle();
+        idle.init().await.map_err(|e| ApiError::new(e.to_string(), "IMAP"))?;
+        // Servers drop idle connections after 30 minutes (RFC 2177): renew earlier.
+        let (wait, _stop) = idle.wait_with_timeout(Duration::from_secs(25 * 60));
+        let result = wait.await.map_err(|e| ApiError::new(e.to_string(), "IMAP"))?;
+        session = tokio::time::timeout(COMMAND_TIMEOUT, idle.done()).await.map_err(|_| timeout_error())?.map_err(|e| ApiError::new(e.to_string(), "IMAP"))?;
+        if matches!(result, async_imap::extensions::idle::IdleResponse::NewData(_)) {
+            let now = tokio::time::timeout(COMMAND_TIMEOUT, session.examine("INBOX"))
+                .await
+                .map_err(|_| timeout_error())?
+                .map_err(|e| ApiError::new(format!("{host}: {e}"), "IMAP"))?
+                .exists;
+            if now > exists {
+                notify();
+            }
+            exists = now;
+        }
+    }
+}

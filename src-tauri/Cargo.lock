@@ -2637,6 +2637,7 @@ dependencies = [
  "futures-util",
  "gtk",
  "hickory-resolver",
+ "idna",
  "keyring",
  "log",
  "mail-builder",
