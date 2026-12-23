@@ -1,4 +1,6 @@
 pub mod mime;
+pub mod imap;
+pub mod local;
 pub mod search;
 pub mod conn;
 pub mod smtp;
@@ -17,3 +19,10 @@ pub fn settings_changed(_app: &AppHandle) {}
 pub fn open_eml_file(_app: &AppHandle, _file: PathBuf) {}
 pub fn start(_app: &AppHandle) {}
 pub fn shutdown(_app: &AppHandle) {}
+
+/// One page of a list (newest first already).
+pub fn page_of<T>(all: Vec<T>, page: u64, size: Option<u64>) -> Vec<T> {
+    let (start, end) = crate::store::page_range(page, size);
+    let take = end.map_or(usize::MAX, |e| e.saturating_sub(start) as usize);
+    all.into_iter().skip(start as usize).take(take).collect()
+}
