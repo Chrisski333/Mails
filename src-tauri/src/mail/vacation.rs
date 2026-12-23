@@ -321,11 +321,10 @@ static TOKENS: Mutex<Option<HashMap<String, (String, Instant)>>> = Mutex::new(No
 async fn token_for(app: &AppHandle, account: &Value, provider: &str) -> ApiResult<String> {
     let id = s(account, "id");
     let key = format!("{id}:{provider}");
-    if let Some((t, until)) = TOKENS.lock().as_ref().and_then(|m| m.get(&key).cloned()) {
-        if until > Instant::now() {
+    if let Some((t, until)) = TOKENS.lock().as_ref().and_then(|m| m.get(&key).cloned())
+        && until > Instant::now() {
             return Ok(t);
         }
-    }
     let scope = if provider == "google" { GOOGLE_SCOPE } else { MICROSOFT_SCOPE };
     let t = crate::oauth::sign_in(app, provider, &s(account, "email"), "", Some(scope)).await?;
     TOKENS.lock().get_or_insert_with(HashMap::new).insert(key, (t.access_token.clone(), Instant::now() + Duration::from_secs(600)));

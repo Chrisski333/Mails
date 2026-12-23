@@ -68,11 +68,10 @@ async fn roles(app: &AppHandle, account: &Value) -> HashMap<String, String> {
     }
     let mut map = HashMap::new();
     for (name, role) in WELL_KNOWN {
-        if let Ok(f) = get(app, account, &format!("/mailFolders/{name}?$select=id")).await {
-            if let Some(fid) = f["id"].as_str() {
+        if let Ok(f) = get(app, account, &format!("/mailFolders/{name}?$select=id")).await
+            && let Some(fid) = f["id"].as_str() {
                 map.insert(fid.to_string(), role.to_string());
             }
-        }
     }
     ROLES.lock().insert(id, map.clone());
     map
@@ -223,11 +222,10 @@ pub async fn set_tags(app: &AppHandle, account: &Value, uid: &Value, add: &[Valu
         .filter(|c| !drop.contains(&c.to_lowercase()))
         .collect();
     for t in add {
-        if let Some(n) = t["name"].as_str().filter(|n| !n.is_empty()) {
-            if !list.iter().any(|c| c.eq_ignore_ascii_case(n)) {
+        if let Some(n) = t["name"].as_str().filter(|n| !n.is_empty())
+            && !list.iter().any(|c| c.eq_ignore_ascii_case(n)) {
                 list.push(n.to_string());
             }
-        }
     }
     send_json(app, account, Method::PATCH, &format!("/messages/{id}"), json!({ "categories": list })).await?;
     Ok(list)

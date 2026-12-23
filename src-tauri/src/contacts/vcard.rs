@@ -80,11 +80,10 @@ pub fn to_vcard(c: &Value) -> String {
     if !cats.is_empty() {
         lines.push(format!("CATEGORIES:{}", cats.join(",")));
     }
-    if let Some(rest) = s(c, "photo").strip_prefix("data:image/") {
-        if let Some((t, data)) = rest.split_once(";base64,") {
+    if let Some(rest) = s(c, "photo").strip_prefix("data:image/")
+        && let Some((t, data)) = rest.split_once(";base64,") {
             lines.push(format!("PHOTO;ENCODING=b;TYPE={}:{data}", t.to_uppercase()));
         }
-    }
     if !s(c, "rev").is_empty() {
         lines.push(format!("REV:{}", s(c, "rev")));
     }

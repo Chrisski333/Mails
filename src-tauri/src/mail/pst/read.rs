@@ -793,7 +793,7 @@ pub fn contacts(pst: &Pst) -> ApiResult<Vec<Value>> {
                 .map(|(kind, value)| json!({ "type": kind, "value": value }))
                 .collect();
             let address = |kind: &str, ids: [u16; 5]| {
-                let [street, city, region, zip, country] = ids.map(|id| g(id));
+                let [street, city, region, zip, country] = ids.map(&g);
                 (!street.is_empty() || !city.is_empty() || !zip.is_empty())
                     .then(|| json!({ "type": kind, "street": street, "city": city, "region": region, "zip": zip, "country": country }))
             };

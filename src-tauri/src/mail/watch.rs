@@ -68,11 +68,10 @@ pub fn sync(app: &AppHandle) {
     if enabled {
         for a in store.list_accounts().as_array().into_iter().flatten() {
             let kind = Kind::of(a);
-            if kind != Kind::Pop3 {
-                if let Some(id) = a["id"].as_str() {
+            if kind != Kind::Pop3
+                && let Some(id) = a["id"].as_str() {
                     wanted.insert(id.to_string(), kind);
                 }
-            }
         }
     }
     let mut watched = WATCHED.lock();

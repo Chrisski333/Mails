@@ -413,9 +413,9 @@ pub fn build_pc(props: &[(u16, u16, Val)], big: &mut SubnodeIds) -> Vec<Vec<u8>>
         if let Val::Bits(b) = v {
             wr32(&mut value, *b, 2);
         } else if inline(*t) {
-            match t {
-                &pt::R4 => value[2..6].copy_from_slice(&(v.int() as f32).to_le_bytes()),
-                &pt::I2 => wr16(&mut value, v.int() as u16, 2),
+            match *t {
+                pt::R4 => value[2..6].copy_from_slice(&(v.int() as f32).to_le_bytes()),
+                pt::I2 => wr16(&mut value, v.int() as u16, 2),
                 _ => wr32(&mut value, v.int() as u32, 2),
             }
         } else {

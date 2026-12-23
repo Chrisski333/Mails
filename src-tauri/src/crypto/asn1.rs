@@ -233,7 +233,7 @@ impl<'a> Node<'a> {
         match self.tag {
             30 => {
                 // BMPString: UTF-16BE.
-                let u: Vec<u16> = b.chunks_exact(2).map(|c| u16::from_be_bytes([c[0], c[1]])).collect();
+                let u: Vec<u16> = b.as_chunks::<2>().0.iter().map(|c| u16::from_be_bytes([c[0], c[1]])).collect();
                 String::from_utf16_lossy(&u)
             }
             20 => b.iter().map(|&c| c as char).collect(), // Teletex: Latin-1 in practice

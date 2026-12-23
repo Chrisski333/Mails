@@ -278,11 +278,10 @@ fn linux_dictionaries() -> Vec<String> {
         let Ok(rd) = std::fs::read_dir(dir) else { continue };
         for e in rd.flatten() {
             let name = e.file_name().to_string_lossy().into_owned();
-            if let Some(code) = name.strip_suffix(".dic") {
-                if code.len() <= 12 && code.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
+            if let Some(code) = name.strip_suffix(".dic")
+                && code.len() <= 12 && code.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
                     out.insert(code.replace('_', "-"));
                 }
-            }
         }
     }
     out.into_iter().collect()

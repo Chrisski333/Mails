@@ -178,7 +178,7 @@ fn aes_wrap(kek: &[u8], key: &[u8]) -> ApiResult<Vec<u8>> {
 fn aes_unwrap(kek: &[u8], wrapped: &[u8]) -> ApiResult<Vec<u8>> {
     use aes_kw::cipher::KeyInit;
     let wrong = || fail("The key could not be unwrapped (wrong key).", "SMIME_DECRYPT");
-    if wrapped.len() < 24 || wrapped.len() % 8 != 0 {
+    if wrapped.len() < 24 || !wrapped.len().is_multiple_of(8) {
         return Err(wrong());
     }
     let mut buf = vec![0u8; wrapped.len() - 8];

@@ -339,6 +339,7 @@ async fn dispatch(ctx: &Ctx, channel: &str) -> ApiResult {
         c if c.starts_with("pst:") => crate::mail::pst::dispatch(ctx, c).await,
         c if c.starts_with("syssearch:") => crate::sysindex::dispatch(ctx, c).await,
         c if c.starts_with("contacts:") => crate::contacts::dispatch(ctx, c).await,
+        c if c.starts_with("crypto:") => crate::crypto::dispatch(ctx, c).await,
         _ => crate::mail::dispatch(ctx, channel).await,
     }
 }
@@ -451,11 +452,10 @@ fn portable_submit(ctx: &Ctx) -> Value {
         Some("unlock") => p.unlock(&password),
         Some("create") => {
             p.create(&password)?;
-            if req["takeOver"] == true {
-                if let Some(from) = p.installed_data(&state.default_data_dir) {
+            if req["takeOver"] == true
+                && let Some(from) = p.installed_data(&state.default_data_dir) {
                     p.take_over(&from)?;
                 }
-            }
             Ok(true)
         }
         Some("forget") => {
@@ -529,13 +529,12 @@ pub fn percent_decode(s: &str) -> String {
     let mut out = Vec::with_capacity(b.len());
     let mut i = 0;
     while i < b.len() {
-        if b[i] == b'%' && i + 2 < b.len() {
-            if let Ok(v) = u8::from_str_radix(&s[i + 1..i + 3], 16) {
+        if b[i] == b'%' && i + 2 < b.len()
+            && let Ok(v) = u8::from_str_radix(&s[i + 1..i + 3], 16) {
                 out.push(v);
                 i += 3;
                 continue;
             }
-        }
         out.push(b[i]);
         i += 1;
     }

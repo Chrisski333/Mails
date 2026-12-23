@@ -207,11 +207,10 @@ impl Query {
         if !has(&all, &self.text) || !has(&from, &self.from) || !has(&to, &self.to) || !has(&subject, &self.subject) {
             return false;
         }
-        if let Some(b) = &body {
-            if !has(b, &self.body) {
+        if let Some(b) = &body
+            && !has(b, &self.body) {
                 return false;
             }
-        }
         if self.attachment && !crate::json::truthy(&m["hasAttachments"]) {
             return false;
         }

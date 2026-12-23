@@ -143,11 +143,10 @@ impl Cache {
                 let old: Option<Option<String>> = tx
                     .query_row("SELECT validity FROM boxes WHERE account = ?1 AND folder = ?2", params![account, folder], |r| r.get(0))
                     .optional()?;
-                if let Some(old) = old {
-                    if old.as_deref() != Some(validity) {
+                if let Some(old) = old
+                    && old.as_deref() != Some(validity) {
                         delete_where(&tx, "account = ?1 AND folder = ?2", &[account, folder])?;
                     }
-                }
                 tx.execute("INSERT OR REPLACE INTO boxes (account, folder, validity) VALUES (?1, ?2, ?3)", params![account, folder, validity])?;
             }
             let messages = res["messages"].as_array().cloned().unwrap_or_default();

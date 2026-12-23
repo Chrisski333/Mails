@@ -219,7 +219,7 @@ pub async fn dispatch(ctx: &Ctx, channel: &str) -> ApiResult<Value> {
             Ok(json!({ "file": name, "name": info["name"], "folders": info["folders"], "contacts": info["contacts"] }))
         }
         "pst:import" => {
-            let r = import(ctx, &ctx.str(0), &ctx.arg(1)).await;
+            let r = import(ctx, &ctx.str(0), ctx.arg(1)).await;
             *PICKED.lock() = None;
             r
         }

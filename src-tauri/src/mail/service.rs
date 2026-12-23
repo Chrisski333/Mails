@@ -378,11 +378,10 @@ async fn sync_folders(app: &AppHandle, id: &str, folders: &[Value]) {
         cache::run((), move |c| c.save_list(&a, &p, 0, &l)).await;
         let wanted: Vec<Value> =
             res["messages"].as_array().into_iter().flatten().filter(|m| m["size"].as_u64().unwrap_or(0) <= PREFETCH_MAX).map(|m| m["uid"].clone()).collect();
-        if let Err(e) = download(app, id, &path, wanted, None).await {
-            if is_offline(&e) {
+        if let Err(e) = download(app, id, &path, wanted, None).await
+            && is_offline(&e) {
                 return;
             }
-        }
     }
 }
 
@@ -616,13 +615,12 @@ pub async fn parse_message(app: &AppHandle, id: &str, folder: &str, uid: &Value)
         (raw, Value::Null)
     };
     let mut parsed = tauri::async_runtime::spawn_blocking(move || mime::parse(&inner)).await.map_err(|e| ApiError::msg(e.to_string()))?;
-    if security["encrypted"].is_null() && parsed.text.contains("-----BEGIN PGP ") {
-        if let Some((text, sec)) = super::crypto::unwrap_inline(app, &parsed.text, &parsed.from_address()).await {
+    if security["encrypted"].is_null() && parsed.text.contains("-----BEGIN PGP ")
+        && let Some((text, sec)) = super::crypto::unwrap_inline(app, &parsed.text, &parsed.from_address()).await {
             parsed.text = text;
             parsed.html.clear();
             security = sec;
         }
-    }
     Ok((parsed, security))
 }
 
@@ -742,7 +740,7 @@ pub async fn get_message(app: &AppHandle, id: &str, folder: &str, uid: &Value, o
         "auth": checks::sender_check(&parsed.headers),
         "lookalike": phishing_hint(app, parsed.from.first()),
         "security": security,
-        "keys": super::crypto::keys_in_attachments(&parsed.attachments),
+        "keys": super::crypto::keys_in_attachments(app, &parsed.attachments),
         "draftSecurity": draft_security_of(parsed.header("x-mails-security")),
         "priority": parsed.priority(),
         "mdnTo": receipt_request(app, id, folder, &parsed).await,
@@ -1514,12 +1512,11 @@ pub async fn account_saved(app: &AppHandle, before: Option<&Value>, id: &str) {
         ["email", "username", "api", "protocol"].iter().map(|k| a[k].as_str().unwrap_or_default().to_lowercase()).collect::<Vec<_>>().join("|")
             + &a["incoming"]["host"].as_str().unwrap_or_default().to_lowercase()
     };
-    if let (Some(b), Ok(after)) = (before, store(app).and_then(|s| s.account(id))) {
-        if key(b) != key(&after) {
+    if let (Some(b), Ok(after)) = (before, store(app).and_then(|s| s.account(id)))
+        && key(b) != key(&after) {
             let id = id.to_string();
             cache::run((), move |c| c.purge(&id)).await;
         }
-    }
     super::watch::sync(app);
 }
 

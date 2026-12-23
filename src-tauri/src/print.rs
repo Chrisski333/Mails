@@ -129,11 +129,10 @@ fn write_pdf(win: &tauri::WebviewWindow, path: PathBuf, letter: bool, done: Done
         });
         op.print();
     });
-    if res.is_err() {
-        if let Some(f) = done.lock().take() {
+    if res.is_err()
+        && let Some(f) = done.lock().take() {
             f(false);
         }
-    }
 }
 
 /// Windows: WebView2 writes the PDF itself.

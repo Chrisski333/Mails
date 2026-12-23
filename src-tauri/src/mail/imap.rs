@@ -138,7 +138,7 @@ pub fn utf7_decode(s: &str) -> String {
         let b64 = chunk.replace(',', "/");
         match base64::engine::general_purpose::STANDARD_NO_PAD.decode(b64.as_bytes()) {
             Ok(bytes) => {
-                let units: Vec<u16> = bytes.chunks_exact(2).map(|c| u16::from_be_bytes([c[0], c[1]])).collect();
+                let units: Vec<u16> = bytes.as_chunks::<2>().0.iter().map(|c| u16::from_be_bytes([c[0], c[1]])).collect();
                 out.push_str(&String::from_utf16_lossy(&units));
             }
             Err(_) => {
@@ -268,14 +268,13 @@ async fn with_conn<'a, T>(
     let mut guard = slot.lock().await;
     for attempt in 0..2 {
         // Check a connection that was idle for a while.
-        if let Some(c) = guard.as_mut() {
-            if c.last_use.elapsed() > IDLE_CHECK {
+        if let Some(c) = guard.as_mut()
+            && c.last_use.elapsed() > IDLE_CHECK {
                 let ok = matches!(tokio::time::timeout(CHECK_TIMEOUT, c.session.noop()).await, Ok(Ok(())));
                 if !ok {
                     *guard = None;
                 }
             }
-        }
         if guard.is_none() {
             match connect(app, account).await {
                 Ok(c) => *guard = Some(c),
@@ -384,10 +383,10 @@ pub async fn list_folders(app: &AppHandle, account: &Value) -> ApiResult<Vec<Val
             .session
             .list(Some(""), Some("*"))
             .await
-            .map_err(|e| imap_error(e, &host))?
+            .map_err(|e| imap_error(e, host))?
             .try_collect()
             .await
-            .map_err(|e| imap_error(e, &host))?;
+            .map_err(|e| imap_error(e, host))?;
         let mut out = Vec::new();
         for n in &names {
             if n.attributes().iter().any(|a| matches!(a, NameAttribute::NoSelect) || matches!(a, NameAttribute::Extension(e) if e.eq_ignore_ascii_case("\\NonExistent"))) {
@@ -440,9 +439,9 @@ pub async fn create_folder(app: &AppHandle, account: &Value, parent: &str, name:
         let path = if parent.is_empty() {
             utf7_encode(name)
         } else {
-            format!("{parent}{}{}", delimiter(c, &host).await?, utf7_encode(name))
+            format!("{parent}{}{}", delimiter(c, host).await?, utf7_encode(name))
         };
-        c.session.create(&path).await.map_err(|e| imap_error(e, &host))?;
+        c.session.create(&path).await.map_err(|e| imap_error(e, host))?;
         let _ = c.session.subscribe(&path).await;
         Ok(path)
     }
@@ -458,7 +457,7 @@ pub async fn rename_folder(app: &AppHandle, account: &Value, path: &str, name: &
     with_conn(app, account, COMMAND_TIMEOUT, false, move |mut conn: Conn| Box::pin(async move {
         let r: ApiResult<_> = async {
         let c = &mut conn;
-        let delim = delimiter(c, &host).await?;
+        let delim = delimiter(c, host).await?;
         let target = match path.rfind(delim.as_str()) {
             Some(i) if !delim.is_empty() => format!("{}{delim}{}", &path[..i], utf7_encode(name)),
             _ => utf7_encode(name),
@@ -467,7 +466,7 @@ pub async fn rename_folder(app: &AppHandle, account: &Value, path: &str, name: &
             let _ = c.session.close().await;
             c.selected = None;
         }
-        c.session.rename(path, &target).await.map_err(|e| imap_error(e, &host))?;
+        c.session.rename(path, &target).await.map_err(|e| imap_error(e, host))?;
         let _ = c.session.subscribe(&target).await;
         Ok(target)
     }
@@ -487,7 +486,7 @@ pub async fn delete_folder(app: &AppHandle, account: &Value, path: &str) -> ApiR
             let _ = c.session.close().await;
             c.selected = None;
         }
-        c.session.delete(path).await.map_err(|e| imap_error(e, &host))
+        c.session.delete(path).await.map_err(|e| imap_error(e, host))
     }
         .await;
         (conn, r)
@@ -601,10 +600,10 @@ pub async fn list_messages(app: &AppHandle, account: &Value, folder: &str, page:
         let r: ApiResult<_> = async {
         let c = &mut conn;
         let fresh = c.selected.as_deref() != Some(folder);
-        select(c, folder, &host).await?;
+        select(c, folder, host).await?;
         // NOOP collects pending updates (new messages) of an open mailbox.
         if page == 0 && !fresh {
-            c.session.noop().await.map_err(|e| imap_error(e, &host))?;
+            c.session.noop().await.map_err(|e| imap_error(e, host))?;
         }
         let criteria = if query.is_empty() {
             "ALL".to_string()
@@ -612,7 +611,7 @@ pub async fn list_messages(app: &AppHandle, account: &Value, folder: &str, page:
             let q = super::search::parse(query);
             if q.imap_needs_utf8() { format!("CHARSET UTF-8 {}", q.to_imap()) } else { q.to_imap() }
         };
-        let mut uids: Vec<u32> = c.session.uid_search(&criteria).await.map_err(|e| imap_error(e, &host))?.into_iter().collect();
+        let mut uids: Vec<u32> = c.session.uid_search(&criteria).await.map_err(|e| imap_error(e, host))?.into_iter().collect();
         uids.sort_unstable_by(|a, b| b.cmp(a));
         let total = uids.len();
         let slice = super::page_of(uids, page, page_size);
@@ -627,10 +626,10 @@ pub async fn list_messages(app: &AppHandle, account: &Value, folder: &str, page:
                 .session
                 .uid_fetch(uid_set(chunk), &fields)
                 .await
-                .map_err(|e| imap_error(e, &host))?
+                .map_err(|e| imap_error(e, host))?
                 .try_collect()
                 .await
-                .map_err(|e| imap_error(e, &host))?;
+                .map_err(|e| imap_error(e, host))?;
             messages.extend(fetched.iter().filter(|f| f.uid.is_some()).map(summary));
         }
         messages.sort_by(|a, b| b["uid"].as_u64().cmp(&a["uid"].as_u64()));
@@ -651,15 +650,15 @@ pub async fn raw_message(app: &AppHandle, account: &Value, folder: &str, uid: &V
     with_conn(app, account, DOWNLOAD_TIMEOUT, true, move |mut conn: Conn| Box::pin(async move {
         let r: ApiResult<_> = async {
         let c = &mut conn;
-        select(c, folder, &host).await?;
+        select(c, folder, host).await?;
         let fetched: Vec<Fetch> = c
             .session
             .uid_fetch(uid.to_string(), "(UID BODY.PEEK[])")
             .await
-            .map_err(|e| imap_error(e, &host))?
+            .map_err(|e| imap_error(e, host))?
             .try_collect()
             .await
-            .map_err(|e| imap_error(e, &host))?;
+            .map_err(|e| imap_error(e, host))?;
         fetched
             .iter()
             .find(|f| f.uid == Some(*uid))
@@ -722,23 +721,23 @@ pub async fn set_flags(app: &AppHandle, account: &Value, folder: &str, uid: &Val
     with_conn(app, account, COMMAND_TIMEOUT, false, move |mut conn: Conn| Box::pin(async move {
         let r: ApiResult<_> = async {
         let c = &mut conn;
-        select(c, folder, &host).await?;
+        select(c, folder, host).await?;
         for (k, v) in flags.as_object().into_iter().flatten() {
             let on = crate::json::truthy(v);
             let sign = if on { "+" } else { "-" };
             match k.as_str() {
-                "seen" => store(c, &host, &uid, &format!("{sign}FLAGS.SILENT (\\Seen)")).await?,
-                "flagged" => store(c, &host, &uid, &format!("{sign}FLAGS.SILENT (\\Flagged)")).await?,
-                "answered" => store(c, &host, &uid, &format!("{sign}FLAGS.SILENT (\\Answered)")).await?,
+                "seen" => store(c, host, uid, &format!("{sign}FLAGS.SILENT (\\Seen)")).await?,
+                "flagged" => store(c, host, uid, &format!("{sign}FLAGS.SILENT (\\Flagged)")).await?,
+                "answered" => store(c, host, uid, &format!("{sign}FLAGS.SILENT (\\Answered)")).await?,
                 // RFC 3503: a read receipt was sent (or refused). Servers
                 // without free keywords refuse it (harmless).
                 "mdnSent" if on => {
-                    let _ = store(c, &host, &uid, "+FLAGS.SILENT ($MDNSent)").await;
+                    let _ = store(c, host, uid, "+FLAGS.SILENT ($MDNSent)").await;
                 }
                 "junk" => {
                     let (add, remove) = if on { (JUNK, NOT_JUNK) } else { (NOT_JUNK, JUNK) };
-                    let _ = store(c, &host, &uid, &format!("+FLAGS.SILENT ({add})")).await;
-                    let _ = store(c, &host, &uid, &format!("-FLAGS.SILENT ({remove})")).await;
+                    let _ = store(c, host, uid, &format!("+FLAGS.SILENT ({add})")).await;
+                    let _ = store(c, host, uid, &format!("-FLAGS.SILENT ({remove})")).await;
                 }
                 _ => {}
             }
@@ -767,7 +766,7 @@ pub async fn set_tags(app: &AppHandle, account: &Value, folder: &str, uid: &Valu
     with_conn(app, account, COMMAND_TIMEOUT, false, move |mut conn: Conn| Box::pin(async move {
         let r: ApiResult<_> = async {
         let c = &mut conn;
-        select(c, folder, &host).await?;
+        select(c, folder, host).await?;
         let gmail = c.gmail();
         if !gmail && !c.permanent_flags.is_empty() && !c.permanent_flags.iter().any(|f| f == "\\*") {
             return Err(ApiError::new("The server does not store tags (keywords).", "TAGS_UNSUPPORTED"));
@@ -785,19 +784,19 @@ pub async fn set_tags(app: &AppHandle, account: &Value, folder: &str, uid: &Valu
         let item = if gmail { "X-GM-LABELS" } else { "FLAGS" };
         let (a, r) = (pick(add), pick(remove));
         if !a.is_empty() {
-            store(c, &host, &uid.to_string(), &format!("+{item}.SILENT ({})", a.join(" "))).await?;
+            store(c, host, &uid.to_string(), &format!("+{item}.SILENT ({})", a.join(" "))).await?;
         }
         if !r.is_empty() {
-            store(c, &host, &uid.to_string(), &format!("-{item}.SILENT ({})", r.join(" "))).await?;
+            store(c, host, &uid.to_string(), &format!("-{item}.SILENT ({})", r.join(" "))).await?;
         }
         let fetched: Vec<Fetch> = c
             .session
             .uid_fetch(uid.to_string(), if gmail { "(UID FLAGS X-GM-LABELS)" } else { "(UID FLAGS)" })
             .await
-            .map_err(|e| imap_error(e, &host))?
+            .map_err(|e| imap_error(e, host))?
             .try_collect()
             .await
-            .map_err(|e| imap_error(e, &host))?;
+            .map_err(|e| imap_error(e, host))?;
         Ok(fetched.iter().find(|f| f.uid == Some(*uid)).map(tags_of).unwrap_or_default())
     }
         .await;
@@ -816,13 +815,13 @@ pub async fn move_message(app: &AppHandle, account: &Value, folder: &str, uid: &
     with_conn(app, account, COMMAND_TIMEOUT, false, move |mut conn: Conn| Box::pin(async move {
         let r: ApiResult<_> = async {
         let c = &mut conn;
-        select(c, folder, &host).await?;
+        select(c, folder, host).await?;
         if c.has("MOVE") {
-            c.session.uid_mv(&uid, target).await.map_err(|e| imap_error(e, &host))?;
+            c.session.uid_mv(&uid, target).await.map_err(|e| imap_error(e, host))?;
         } else {
-            c.session.uid_copy(&uid, target).await.map_err(|e| imap_error(e, &host))?;
-            store(c, &host, &uid, "+FLAGS.SILENT (\\Deleted)").await?;
-            expunge_uids(c, &host, &uid).await?;
+            c.session.uid_copy(&uid, target).await.map_err(|e| imap_error(e, host))?;
+            store(c, host, uid, "+FLAGS.SILENT (\\Deleted)").await?;
+            expunge_uids(c, host, uid).await?;
         }
         Ok(Value::Null)
     }
@@ -864,9 +863,9 @@ pub async fn expunge(app: &AppHandle, account: &Value, folder: &str, uid: &Value
     with_conn(app, account, COMMAND_TIMEOUT, false, move |mut conn: Conn| Box::pin(async move {
         let r: ApiResult<_> = async {
         let c = &mut conn;
-        select(c, folder, &host).await?;
-        store(c, &host, &uid, "+FLAGS.SILENT (\\Deleted)").await?;
-        expunge_uids(c, &host, &uid).await
+        select(c, folder, host).await?;
+        store(c, host, uid, "+FLAGS.SILENT (\\Deleted)").await?;
+        expunge_uids(c, host, uid).await
     }
         .await;
         (conn, r)
@@ -891,7 +890,7 @@ pub async fn append(app: &AppHandle, account: &Value, folder: &str, raw: &[u8], 
     with_conn(app, account, limit, false, move |mut conn: Conn| Box::pin(async move {
         let r: ApiResult<_> = async {
         let c = &mut conn;
-        c.session.append(folder, Some(&flag_text), None, raw).await.map_err(|e| imap_error(e, &host))?;
+        c.session.append(folder, Some(flag_text), None, raw).await.map_err(|e| imap_error(e, host))?;
         Ok(Value::Null)
     }
         .await;
@@ -913,8 +912,8 @@ pub async fn find_by_message_id(app: &AppHandle, account: &Value, folder: &str, 
         let c = &mut conn;
         // A new search must see messages appended meanwhile.
         c.selected = None;
-        select(c, folder, &host).await?;
-        let uids = c.session.uid_search(format!("HEADER Message-ID \"{id}\"")).await.map_err(|e| imap_error(e, &host))?;
+        select(c, folder, host).await?;
+        let uids = c.session.uid_search(format!("HEADER Message-ID \"{id}\"")).await.map_err(|e| imap_error(e, host))?;
         Ok(uids.into_iter().max().map(|u| json!(u)).unwrap_or(Value::Null))
     }
         .await;
@@ -930,20 +929,20 @@ pub async fn purge_older(app: &AppHandle, account: &Value, folder: &str, days: i
     with_conn(app, account, COMMAND_TIMEOUT * 4, false, move |mut conn: Conn| Box::pin(async move {
         let r: ApiResult<_> = async {
         let c = &mut conn;
-        select(c, folder, &host).await?;
+        select(c, folder, host).await?;
         let query = if days > 0 {
             let d = chrono::Utc::now() - chrono::Duration::days(days);
             format!("BEFORE {}", d.format("%-d-%b-%Y"))
         } else {
             "ALL".into()
         };
-        let uids: Vec<u32> = c.session.uid_search(&query).await.map_err(|e| imap_error(e, &host))?.into_iter().collect();
+        let uids: Vec<u32> = c.session.uid_search(&query).await.map_err(|e| imap_error(e, host))?.into_iter().collect();
         if uids.is_empty() {
             return Ok(0);
         }
         let set = uid_set(&uids);
-        store(c, &host, &set, "+FLAGS.SILENT (\\Deleted)").await?;
-        expunge_uids(c, &host, &set).await?;
+        store(c, host, &set, "+FLAGS.SILENT (\\Deleted)").await?;
+        expunge_uids(c, host, &set).await?;
         Ok(uids.len())
     }
         .await;
@@ -997,7 +996,7 @@ pub async fn test(app: &AppHandle, account: &Value) -> ApiResult<()> {
     with_conn(app, account, COMMAND_TIMEOUT, false, move |mut conn: Conn| Box::pin(async move {
         let r: ApiResult<_> = async {
         let c = &mut conn;
-        c.session.status("INBOX", "(MESSAGES)").await.map_err(|e| imap_error(e, &host)).map(|_| ())
+        c.session.status("INBOX", "(MESSAGES)").await.map_err(|e| imap_error(e, host)).map(|_| ())
     }
         .await;
         (conn, r)
@@ -1009,13 +1008,11 @@ pub async fn test(app: &AppHandle, account: &Value) -> ApiResult<()> {
 /// Close the kept connection of an account.
 pub async fn close(account_id: &str) {
     let slot = POOL.lock().remove(account_id);
-    if let Some(slot) = slot {
-        if let Ok(mut g) = tokio::time::timeout(Duration::from_secs(5), slot.lock()).await {
-            if let Some(mut c) = g.take() {
+    if let Some(slot) = slot
+        && let Ok(mut g) = tokio::time::timeout(Duration::from_secs(5), slot.lock()).await
+            && let Some(mut c) = g.take() {
                 let _ = tokio::time::timeout(Duration::from_secs(5), c.session.logout()).await;
             }
-        }
-    }
 }
 
 #[cfg(test)]

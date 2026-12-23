@@ -151,11 +151,10 @@ impl Secrets {
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 fn load_or_create_master_key(_dir: Option<&PathBuf>) -> Option<[u8; 32]> {
     let entry = keyring::Entry::new(SERVICE, ACCOUNT).ok()?;
-    if let Ok(raw) = entry.get_secret() {
-        if let Ok(k) = <[u8; 32]>::try_from(raw.as_slice()) {
+    if let Ok(raw) = entry.get_secret()
+        && let Ok(k) = <[u8; 32]>::try_from(raw.as_slice()) {
             return Some(k);
         }
-    }
     let mut k = [0u8; 32];
     rand::rng().fill(&mut k);
     entry.set_secret(&k).ok()?;

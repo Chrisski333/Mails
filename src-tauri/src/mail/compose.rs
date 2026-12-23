@@ -120,8 +120,8 @@ pub fn parse_addresses(input: &str) -> Vec<Addr> {
             (Some(colon), None, Some(at)) if colon < at && !item.starts_with('"') => item[colon + 1..].trim(),
             _ => item,
         };
-        if let (Some(lt), Some(gt)) = (item.rfind('<'), item.rfind('>')) {
-            if lt < gt {
+        if let (Some(lt), Some(gt)) = (item.rfind('<'), item.rfind('>'))
+            && lt < gt {
                 let name = item[..lt].trim().trim_matches('"').trim().to_string();
                 let address = item[lt + 1..gt].trim().to_string();
                 if !address.is_empty() {
@@ -129,7 +129,6 @@ pub fn parse_addresses(input: &str) -> Vec<Addr> {
                 }
                 continue;
             }
-        }
         let address = item.trim_matches(|c| c == '<' || c == '>' || c == '"').trim().to_string();
         if !address.is_empty() {
             out.push(Addr { name: String::new(), address });

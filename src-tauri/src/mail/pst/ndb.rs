@@ -138,9 +138,9 @@ pub fn block_span(cb: usize) -> u64 {
 
 /// Number of map pages (AMap, PMap, FMap, FPMap) at the start of AMap region i.
 pub fn map_pages(i: usize) -> u64 {
-    let pmap = i % PMAP_EVERY == 0;
-    let fmap = pmap && i >= FMAP_FIRST && (i - FMAP_FIRST) % FMAP_EVERY == 0;
-    let fpmap = pmap && i >= FPMAP_FIRST && (i - FPMAP_FIRST) % FPMAP_EVERY == 0;
+    let pmap = i.is_multiple_of(PMAP_EVERY);
+    let fmap = pmap && i >= FMAP_FIRST && (i - FMAP_FIRST).is_multiple_of(FMAP_EVERY);
+    let fpmap = pmap && i >= FPMAP_FIRST && (i - FPMAP_FIRST).is_multiple_of(FPMAP_EVERY);
     1 + pmap as u64 + fmap as u64 + fpmap as u64
 }
 
@@ -601,7 +601,7 @@ impl NdbWriter {
                 Self::trailer(&mut pm, PT_PMAP, at, at);
                 self.write_at(&pm, at)?;
                 at += PAGE_SIZE;
-                if r >= FMAP_FIRST && (r - FMAP_FIRST) % FMAP_EVERY == 0 {
+                if r >= FMAP_FIRST && (r - FMAP_FIRST).is_multiple_of(FMAP_EVERY) {
                     // Each byte: longest run of free slots in one of the following AMaps.
                     let mut fm = vec![0u8; PAGE_SIZE as usize];
                     for (k, b) in fm.iter_mut().take(PAGE_DATA).enumerate() {
@@ -611,7 +611,7 @@ impl NdbWriter {
                     self.write_at(&fm, at)?;
                     at += PAGE_SIZE;
                 }
-                if r >= FPMAP_FIRST && (r - FPMAP_FIRST) % FPMAP_EVERY == 0 {
+                if r >= FPMAP_FIRST && (r - FPMAP_FIRST).is_multiple_of(FPMAP_EVERY) {
                     let mut fp = vec![0xffu8; PAGE_SIZE as usize];
                     Self::trailer(&mut fp, PT_FPMAP, at, at);
                     self.write_at(&fp, at)?;

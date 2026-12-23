@@ -208,13 +208,12 @@ async fn from_mx(domain: &str, email: &str) -> Option<Value> {
         return Some(json!({ "provider": provider, "source": "mx", "mx": best }));
     }
     let base = base_domain(&best);
-    if !base.is_empty() && base != domain {
-        if let Some(mut r) = from_ispdb(&base, email).await {
+    if !base.is_empty() && base != domain
+        && let Some(mut r) = from_ispdb(&base, email).await {
             r["source"] = json!("mx");
             r["mx"] = json!(best);
             return Some(r);
         }
-    }
     None
 }
 

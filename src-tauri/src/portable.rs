@@ -47,11 +47,10 @@ pub fn program_dir() -> Option<PathBuf> {
     if cfg!(target_os = "macos") {
         let mut it = exe.ancestors();
         let (_, macos, contents, app) = (it.next(), it.next(), it.next(), it.next());
-        if let (Some(m), Some(c), Some(a)) = (macos, contents, app) {
-            if m.ends_with("MacOS") && c.ends_with("Contents") && a.extension().is_some_and(|e| e == "app") {
+        if let (Some(m), Some(c), Some(a)) = (macos, contents, app)
+            && m.ends_with("MacOS") && c.ends_with("Contents") && a.extension().is_some_and(|e| e == "app") {
                 return a.parent().map(Path::to_path_buf);
             }
-        }
     }
     exe.parent().map(Path::to_path_buf)
 }

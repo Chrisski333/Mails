@@ -290,11 +290,10 @@ async fn window_redirect(app: &AppHandle, auth_url: &str, redirect: &str, title:
         .map_err(|e| ApiError::msg(e.to_string()))?;
     let close_slot = slot.clone();
     win.on_window_event(move |e| {
-        if let tauri::WindowEvent::Destroyed = e {
-            if let Some(s) = close_slot.lock().take() {
+        if let tauri::WindowEvent::Destroyed = e
+            && let Some(s) = close_slot.lock().take() {
                 let _ = s.send(None);
             }
-        }
     });
     let got = tokio::time::timeout(Duration::from_secs(900), rx).await.ok().and_then(|r| r.ok()).flatten();
     let _ = win.destroy();

@@ -87,13 +87,11 @@ static LABELS: LazyLock<Mutex<HashMap<String, (Instant, HashMap<String, String>)
 
 async fn user_labels(app: &AppHandle, account: &Value, fresh: bool) -> ApiResult<HashMap<String, String>> {
     let id = account["id"].as_str().unwrap_or_default().to_string();
-    if !fresh {
-        if let Some((at, m)) = LABELS.lock().get(&id) {
-            if at.elapsed() < Duration::from_secs(60) {
+    if !fresh
+        && let Some((at, m)) = LABELS.lock().get(&id)
+            && at.elapsed() < Duration::from_secs(60) {
                 return Ok(m.clone());
             }
-        }
-    }
     let labels = get(app, account, "/labels").await?;
     let map: HashMap<String, String> = labels["labels"]
         .as_array()
@@ -196,11 +194,10 @@ pub async fn list_messages(app: &AppHandle, account: &Value, folder: &str, page:
     let mut total = res["resultSizeEstimate"].as_u64().unwrap_or(messages.len() as u64);
     if all {
         total = messages.len() as u64;
-    } else if q.is_empty() {
-        if let Ok(label) = get(app, account, &format!("/labels/{}", enc(folder))).await {
+    } else if q.is_empty()
+        && let Ok(label) = get(app, account, &format!("/labels/{}", enc(folder))).await {
             total = label["messagesTotal"].as_u64().unwrap_or(total);
         }
-    }
     let names = user_labels(app, account, false).await.unwrap_or_default();
     Ok(json!({ "total": total, "messages": messages.iter().map(|m| summary(m, &names)).collect::<Vec<_>>() }))
 }

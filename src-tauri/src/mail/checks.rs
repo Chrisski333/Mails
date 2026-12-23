@@ -388,8 +388,8 @@ pub fn assess(filename: &str, content: &[u8], content_type: &str) -> Value {
     {
         return json!({ "level": "danger", "reason": "disguised", "detail": content_type });
     }
-    if has(ARCHIVE, &ext) || is_zip(content) {
-        if let Some((names, encrypted)) = zip_entries(content) {
+    if (has(ARCHIVE, &ext) || is_zip(content))
+        && let Some((names, encrypted)) = zip_entries(content) {
             let bad = names.iter().find(|n| {
                 let e = extensions(n.rsplit('/').next().unwrap_or_default());
                 let last = e.last().map(String::as_str).unwrap_or("");
@@ -405,7 +405,6 @@ pub fn assess(filename: &str, content: &[u8], content_type: &str) -> Value {
                 return json!({ "level": "warn", "reason": "encryptedArchive" });
             }
         }
-    }
     if has(MACRO, &ext) || (has(LEGACY_OFFICE, &ext) && ole_has_macros(content)) {
         return json!({ "level": "warn", "reason": "macro" });
     }

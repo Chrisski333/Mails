@@ -305,11 +305,10 @@ pub fn clean_settings(settings: &mut Value) {
     let panes = get(st, "paneSizes");
     let mut sizes = Map::new();
     for (k, min, max) in [("side", 150.0, 600.0), ("list", 220.0, 1400.0), ("listHeight", 100.0, 1600.0)] {
-        if let Some(n) = num(&panes[k]).filter(|n| n.is_finite()).map(f64::round) {
-            if n >= min && n <= max && !panes[k].is_null() {
+        if let Some(n) = num(&panes[k]).filter(|n| n.is_finite()).map(f64::round)
+            && n >= min && n <= max && !panes[k].is_null() {
                 sizes.insert(k.into(), json!(n as i64));
             }
-        }
     }
     st.insert("paneSizes".into(), Value::Object(sizes));
     st.insert("readingPane".into(), pick(get(st, "readingPane"), &READING_PANES, "right"));
@@ -379,11 +378,10 @@ fn valid_language_tag(l: &str) -> bool {
 
 /// Clean the user-editable parts of an account record (only keys present).
 pub fn clean_account(record: &mut Map<String, Value>) {
-    if let Some(c) = record.get("color") {
-        if !c.as_str().is_some_and(json::is_hex_color) {
+    if let Some(c) = record.get("color")
+        && !c.as_str().is_some_and(json::is_hex_color) {
             record.insert("color".into(), json!(""));
         }
-    }
     if let Some(sig) = record.get("signature") {
         let v = s(sig, 20000);
         record.insert("signature".into(), json!(v));
@@ -883,11 +881,10 @@ impl Store {
         }
         self.change(|d| {
             let folder = d["spamOrigins"][account][message_id]["folder"].as_str().map(String::from);
-            if folder.is_some() {
-                if let Some(m) = d["spamOrigins"][account].as_object_mut() {
+            if folder.is_some()
+                && let Some(m) = d["spamOrigins"][account].as_object_mut() {
                     m.remove(message_id);
                 }
-            }
             Ok(folder)
         })
         .ok()
