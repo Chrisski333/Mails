@@ -94,7 +94,7 @@ pub fn open(app: &AppHandle, id: &str) -> ApiResult<Value> {
     store(app)?.account(id)
 }
 
-fn settings(app: &AppHandle) -> Value {
+pub fn settings(app: &AppHandle) -> Value {
     store(app).map(|s| s.settings()).unwrap_or(Value::Null)
 }
 

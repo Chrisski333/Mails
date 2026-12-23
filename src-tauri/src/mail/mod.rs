@@ -159,6 +159,7 @@ pub async fn account_saved(app: &AppHandle, before: Option<&Value>, id: &str) {
 
 pub async fn account_deleted(app: &AppHandle, id: &str) {
     svc::account_deleted(app, id).await;
+    crate::contacts::unlink(app, id);
 }
 
 /// Messages dragged out of the list (as .eml files).
@@ -169,6 +170,7 @@ pub async fn drag_messages(_ctx: &Ctx) -> ApiResult {
 /// Settings changed: the "push" setting starts or stops watchers.
 pub fn settings_changed(app: &AppHandle) {
     watch::sync(app);
+    crate::contacts::start(app);
 }
 
 /// An .eml file opened with the program.

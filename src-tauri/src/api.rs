@@ -334,6 +334,7 @@ async fn dispatch(ctx: &Ctx, channel: &str) -> ApiResult {
         "drag:messages" => crate::mail::drag_messages(ctx).await,
 
         /* ---- everything else belongs to the mail engine ---- */
+        c if c.starts_with("contacts:") => crate::contacts::dispatch(ctx, c).await,
         _ => crate::mail::dispatch(ctx, channel).await,
     }
 }
