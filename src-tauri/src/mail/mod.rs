@@ -1,4 +1,8 @@
 pub mod mime;
+pub mod search;
+pub mod conn;
+pub mod smtp;
+pub mod pop3;
 pub mod compose;
 use crate::api::Ctx;
 use crate::error::{ApiError, ApiResult};
