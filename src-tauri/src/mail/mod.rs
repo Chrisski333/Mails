@@ -28,10 +28,12 @@ pub mod gmail;
 pub mod graph;
 pub mod http;
 pub mod imap;
+pub mod impex;
 pub mod jmap;
 pub mod local;
 pub mod mime;
 pub mod pop3;
+pub mod pst;
 pub mod rules;
 pub mod search;
 pub mod service;
@@ -153,6 +155,83 @@ pub async fn dispatch(ctx: &Ctx, channel: &str) -> ApiResult {
                 svc::store(app)?.save_account(&json!({ "id": a0, "sieve": { "host": host, "port": port } }))?;
             }
             json!(true)
+        }
+        "mail:exportFolder" | "mail:exportAccount" => {
+            // Export a folder or a whole account as mbox or Outlook data file.
+            let account = channel == "mail:exportAccount";
+            let (name, format) = if account { (a1.clone(), a2.clone()) } else { (a2.clone(), ctx.str(3)) };
+            let pst = format == "pst";
+            let base = crate::files::safe_file_name_or(&name, if account { "Mails" } else { "mailbox" });
+            let target = if pst || !account {
+                let ext = if pst { "pst" } else { "mbox" };
+                let filter: (&str, &[&str]) = if pst { ("Outlook (.pst)", &["pst"]) } else { ("mbox", &["mbox"]) };
+                crate::system::save_dialog(ctx, &format!("{base}.{ext}"), Some(filter)).await
+            } else {
+                crate::system::folder_dialog(ctx).await
+            };
+            let Some(target) = target else { return Ok(Value::Null) };
+            let (window, label) = (ctx.window.clone(), ctx.window.label().to_string());
+            let report = move |done: usize, total: usize| {
+                use tauri::Emitter;
+                let _ = window.emit_to(label.as_str(), "progress", json!({ "done": done, "total": total }));
+            };
+            let r = if account {
+                impex::export_account(app, &a0, &target, pst, &name, &report).await
+            } else {
+                impex::export_folder(app, &a0, &a1, &target, pst, &name, &report).await
+            };
+            match r {
+                Ok(count) => json!({ "count": count }),
+                Err(e) if e.code == "CANCELLED" => json!({ "cancelled": true }),
+                Err(e) => return Err(e),
+            }
+        }
+        "mail:exportCancel" => {
+            impex::CANCELLED.store(true, std::sync::atomic::Ordering::SeqCst);
+            json!(true)
+        }
+        "mail:importMessages" | "mail:importDropped" => {
+            let files: Vec<PathBuf> = if channel == "mail:importDropped" {
+                // Dropped files were copied by the window into allowed temp paths.
+                strings(ctx.arg(2)).iter().map(PathBuf::from).filter(|p| ctx.state().path_allowed(p) && impex::importable(p)).collect()
+            } else if crate::json::truthy(ctx.arg(2)) {
+                crate::system::folder_dialog(ctx).await.into_iter().collect()
+            } else {
+                crate::system::open_dialog_many(ctx, Some(("E-Mail (mbox, eml, emlx)", &["mbox", "eml", "emlx", "*"]))).await
+            };
+            if files.is_empty() {
+                return Ok(if channel == "mail:importDropped" { json!(0) } else { Value::Null });
+            }
+            let (window, label) = (ctx.window.clone(), ctx.window.label().to_string());
+            let report = move |done: usize, total: usize| {
+                use tauri::Emitter;
+                let _ = window.emit_to(label.as_str(), "progress", json!({ "done": done, "total": total }));
+            };
+            json!(impex::import_files(app, &a0, &a1, &files, &report).await?)
+        }
+        "accounts:thunderbirdProfiles" => json!(impex::thunderbird_profiles()),
+        "accounts:importThunderbird" => {
+            let profile = match ctx.arg(0).as_str().filter(|s| !s.is_empty()) {
+                Some(p) => PathBuf::from(p),
+                None => match crate::system::folder_dialog(ctx).await {
+                    Some(p) => p,
+                    None => return Ok(Value::Null),
+                },
+            };
+            if !profile.join("prefs.js").is_file() {
+                return Err(ApiError::new("No Thunderbird profile", "NO_PROFILE"));
+            }
+            let added = impex::import_thunderbird(app, &profile)?;
+            watch::sync(app);
+            json!(added)
+        }
+        "attachments:confirmRisk" => {
+            // A risky attachment is about to be saved or opened: ask first.
+            let lang = ctx.state().language();
+            let tr = |k: &str| crate::i18n::tr(&lang, k);
+            let detail: String = a1.chars().take(4000).collect();
+            let title = tr(if a0 == "danger" { "riskSaveTitleDanger" } else { "riskSaveTitle" });
+            json!(crate::system::confirm(ctx, true, &title, &format!("{detail}\n\n{}", tr("riskSaveAdvice")), &tr("riskSaveAnyway"), &tr("cancel")).await)
         }
         "cache:folders" => svc::cached_folders(app, &a0).await?,
         "cache:list" => svc::cached_list(app, &a0, &a1).await?,

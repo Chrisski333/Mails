@@ -460,6 +460,36 @@ impl Cache {
         self.with(|c| rows_with_account(c, &sql, p))
     }
 
+    /// Ids of the newest cached messages for the system search index.
+    pub fn index_ids(&self, accounts: &[(String, Vec<String>)], limit: usize) -> ApiResult<Vec<i64>> {
+        if accounts.is_empty() {
+            return Ok(Vec::new());
+        }
+        let (parts, mut p) = account_parts(accounts);
+        p.push((limit.max(1) as i64).into());
+        let sql = format!("SELECT id FROM messages WHERE {parts} ORDER BY date DESC LIMIT ?");
+        self.with(|c| {
+            let mut st = c.prepare(&sql)?;
+            let rows = st.query_map(params_from_iter(p), |r| r.get::<_, i64>(0))?;
+            Ok(rows.filter_map(Result::ok).collect())
+        })
+    }
+
+    /// One message for the system search index: account, folder, uid
+    /// (JSON), summary (JSON) and text.
+    pub fn index_row(&self, id: i64) -> ApiResult<Option<(String, String, String, String, String)>> {
+        self.with(|c| {
+            let mut st = c.prepare_cached(
+                "SELECT m.account, m.folder, m.uid, m.summary, coalesce(s.body, '') FROM messages m LEFT JOIN search s ON s.rowid = m.id WHERE m.id = ?",
+            )?;
+            let mut rows = st.query([id])?;
+            Ok(match rows.next()? {
+                Some(r) => Some((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+                None => None,
+            })
+        })
+    }
+
     /// Cached messages from or to some addresses.
     pub fn contact_history(&self, accounts: &[(String, Vec<String>)], addresses: &[String], limit: usize) -> ApiResult<Vec<Value>> {
         let mut wanted: Vec<String> = addresses.iter().map(|a| a.trim().to_lowercase()).filter(|a| a.contains('@')).collect();

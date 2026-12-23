@@ -552,6 +552,18 @@ pub async fn clear_cache() {
 
 /// Open an .eml file in a message window.
 pub fn open_file(app: &AppHandle, file: PathBuf) {
+    // A file of the system search index leads back to the message itself.
+    let head = std::fs::File::open(&file).ok().and_then(|f| {
+        use std::io::Read;
+        let mut buf = Vec::new();
+        f.take(64 * 1024).read_to_end(&mut buf).ok().map(|_| buf)
+    });
+    if let Some((account, folder, uid)) = head.as_deref().and_then(crate::sysindex::ref_of)
+        && open(app, &account).is_ok()
+        && crate::windows::open_message(app, &account, &folder, &uid, None).is_ok()
+    {
+        return;
+    }
     let token = uuid::Uuid::new_v4().to_string();
     let name = file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     STATE.lock().files.insert(token.clone(), file);

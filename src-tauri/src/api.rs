@@ -336,6 +336,8 @@ async fn dispatch(ctx: &Ctx, channel: &str) -> ApiResult {
         /* ---- everything else belongs to the mail engine ---- */
         c if c.starts_with("filelink:") => crate::filelink::dispatch(ctx, c).await,
         c if c.starts_with("schedule:") => crate::scheduler::dispatch(ctx, c).await,
+        c if c.starts_with("pst:") => crate::mail::pst::dispatch(ctx, c).await,
+        c if c.starts_with("syssearch:") => crate::sysindex::dispatch(ctx, c).await,
         c if c.starts_with("contacts:") => crate::contacts::dispatch(ctx, c).await,
         _ => crate::mail::dispatch(ctx, channel).await,
     }
