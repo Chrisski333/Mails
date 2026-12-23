@@ -6,7 +6,7 @@
  *  - every request the interface sends (bridge.js) is answered by the core;
  *  - the texts the core embeds (src-tauri/i18n.json) are up to date.
  *
- *   node --test test/
+ *   node --test "test/*.test.js"
  */
 const test = require('node:test');
 const assert = require('node:assert');
