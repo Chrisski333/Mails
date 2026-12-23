@@ -1317,6 +1317,8 @@ function openSearchDialog() {
 }
 
 async function openCurrent() {
+  // Phones: the list of the mailbox takes the screen (mobile.js).
+  Mobile.showList();
   state.page = 0;
   state.query = $('#search').value = '';
   // The quick filters belong to the mailbox that was open.
@@ -2100,6 +2102,8 @@ let openTicket = 0;
 const paneOff = () => state.settings.readingPane === 'off';
 
 function openMessage(summary) {
+  // Phones: the message takes the screen (mobile.js).
+  Mobile.showReader();
   state.opening = loadAndShow(summary, ++openTicket);
   return state.opening;
 }

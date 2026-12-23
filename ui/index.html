@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>AUTEVICO Bureau Mails</title>
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -41,6 +42,8 @@
     <section id="list-pane">
       <div class="list-header">
         <div>
+          <!-- Phones: back to the mailboxes (mobile.js) -->
+          <button id="btn-back-side" class="icon-btn mobile-only" data-i18n-title="mailboxes"><span data-icon="arrowLeft"></span></button>
           <h2 id="folder-title" data-i18n="welcome"></h2>
           <span id="folder-count" class="muted"></span>
           <!-- Sort and group the list (menu) -->
@@ -68,6 +71,8 @@
     <!-- Reading pane -->
     <main id="reader">
       <div id="reader-empty" class="empty">
+        <!-- Phones: back to the message list (mobile.js) -->
+        <button class="icon-btn mobile-only mobile-back" data-i18n-title="back"><span data-icon="arrowLeft"></span></button>
         <img src="icon.svg" alt="" class="empty-logo">
         <span data-i18n="noMessage"></span>
       </div>
@@ -90,6 +95,8 @@
       </div>
       <div id="reader-content" class="hidden">
         <div class="toolbar">
+          <!-- Phones: back to the message list (mobile.js) -->
+          <button id="btn-back-list" class="icon-btn mobile-only" data-i18n-title="back"><span data-icon="arrowLeft"></span></button>
           <button id="btn-edit-draft" class="primary hidden"><span data-icon="edit"></span><span data-i18n="editDraft"></span></button>
           <!-- The actions are inserted by toolbar.js, in the order and
                place the user chose ("Edit toolbar" in its context menu). -->
@@ -177,6 +184,7 @@
   <script src="toolbar.js"></script>
   <script src="quickfilter.js"></script>
   <script src="masked.js"></script>
+  <script src="mobile.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

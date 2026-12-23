@@ -832,3 +832,32 @@ body.portable-start .ps-buttons .spacer { flex: 1; }
 body.portable-start button.link { background: none; border: none; color: var(--accent); padding: 0; cursor: pointer; }
 body.portable-start .small { font-size: 11px; word-break: break-all; }
 body.portable-start .field { align-items: stretch; text-align: left; }
+
+/* ------------------------------------------------------------------ */
+/* Phones and narrow windows: one column at a time (mobile.js)         */
+/* ------------------------------------------------------------------ */
+.mobile-only { display: none; }
+body.narrow .mobile-only { display: inline-flex; }
+body.narrow #app, body.narrow.pane-bottom #app { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+body.narrow .splitter { display: none; }
+body.narrow #sidebar, body.narrow #list-pane, body.narrow #reader { grid-column: 1; grid-row: 1; border: 0; }
+body.narrow[data-view="side"] #list-pane, body.narrow[data-view="side"] #reader,
+body.narrow[data-view="list"] #sidebar, body.narrow[data-view="list"] #reader,
+body.narrow[data-view="reader"] #sidebar, body.narrow[data-view="reader"] #list-pane { display: none; }
+/* The notch, the rounded corners and the home indicator of phones. */
+body.narrow #sidebar, body.narrow .list-header, body.narrow .toolbar { padding-top: max(10px, env(safe-area-inset-top)); }
+body.narrow #app { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); padding-bottom: env(safe-area-inset-bottom); box-sizing: border-box; }
+body.narrow .toolbar { flex-wrap: wrap; row-gap: 4px; }
+/* Fingers instead of a mouse pointer: larger targets. */
+body.ios .icon-btn, body.android .icon-btn { min-width: 40px; min-height: 40px; }
+body.ios #message-list > li, body.android #message-list > li { min-height: 56px; }
+body.ios .folder, body.android .folder { min-height: 40px; }
+/* Dialogs fill the screen. */
+body.narrow dialog { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border-radius: 0; border: 0; }
+body.narrow .modal-body { max-height: none; }
+body.narrow .modal-body.ab, body.narrow .modal-body.tpl-body { grid-template-columns: 1fr; height: auto; }
+body.narrow .modal-body.masked { min-width: 0; }
+body.narrow label.field, body.narrow div.field { grid-template-columns: 1fr; gap: 4px; }
+body.ios .search-box .icon-btn, body.android .search-box .icon-btn { min-width: 0; min-height: 0; }
+#reader-empty .mobile-back { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 12px; }
+#reader-empty { position: relative; }

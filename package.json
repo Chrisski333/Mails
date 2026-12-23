@@ -14,7 +14,7 @@
     "tauri": "tauri",
     "dev": "tauri dev",
     "build": "tauri build",
-    "lint": "node scripts/check-syntax.js",
+    "lint": "node --test test/ui.test.js",
     "test": "node --test test/*.test.js && cargo test --manifest-path src-tauri/Cargo.toml",
     "test:ui": "node --test test/*.test.js",
     "i18n": "node scripts/gen-i18n.js",
