@@ -48,6 +48,11 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 rustls-platform-verifier = "0.7"
 regex = "1"
 futures-util = "0.3"
+# Mail: MIME parsing and building, IMAP client, local cache with full-text index.
+mail-parser = { version = "1.0.6", features = ["full_encoding"] }
+mail-builder = "2.0.2"
+async-imap = { version = "0.12", default-features = false, features = ["runtime-tokio"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-single-instance = { version = "2.5", features = ["deep-link"] }
