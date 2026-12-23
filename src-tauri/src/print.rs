@@ -85,8 +85,7 @@ pub fn ready(app: &AppHandle, label: &str) {
         None => {
             // The print dialog belongs to the preview window, which stays
             // open until the user closes it.
-            let ok = win.print().is_ok();
-            done(ok);
+            done(print_window(&win));
         }
         Some(path) => {
             let w2 = win.clone();
@@ -216,5 +215,18 @@ fn write_pdf(win: &tauri::WebviewWindow, path: PathBuf, _letter: bool, done: Don
 /// iOS and Android: the system's print dialog (it offers PDF itself).
 #[cfg(mobile)]
 fn write_pdf(win: &tauri::WebviewWindow, _path: PathBuf, _letter: bool, done: Done) {
-    done(win.print().is_ok());
+    done(print_window(win));
+}
+
+/// Open the print dialog of the system for a window.
+#[cfg(desktop)]
+fn print_window(win: &tauri::WebviewWindow) -> bool {
+    win.print().is_ok()
+}
+
+/// Phones and tablets: Tauri has no print call there; the page asks its
+/// web view to print.
+#[cfg(mobile)]
+fn print_window(win: &tauri::WebviewWindow) -> bool {
+    win.eval("window.print()").is_ok()
 }

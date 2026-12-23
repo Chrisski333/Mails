@@ -4,6 +4,7 @@
 
 use crate::api::Ctx;
 use crate::i18n::{tr, tv};
+#[cfg(target_os = "linux")]
 use crate::state::App;
 use parking_lot::Mutex;
 use serde_json::{Value, json};
@@ -89,15 +90,19 @@ pub async fn open_dialog_many(ctx: &Ctx, filter: Option<(&str, &[&str])>) -> Vec
 }
 
 /// Choose a folder; None when cancelled.
+#[cfg(desktop)]
 pub async fn folder_dialog(ctx: &Ctx) -> Option<PathBuf> {
-    let mut d = ctx.app.dialog().file();
-    #[cfg(desktop)]
-    {
-        d = d.set_parent(&ctx.window);
-    }
+    let d = ctx.app.dialog().file().set_parent(&ctx.window);
     let path = tokio::task::spawn_blocking(move || d.blocking_pick_folder()).await.ok().flatten().and_then(to_path)?;
     ctx.state().allow_path(&path);
     Some(path)
+}
+
+/// Phones and tablets have no folder picker: the functions that need one
+/// (save all attachments into a folder, import a folder) are not offered.
+#[cfg(mobile)]
+pub async fn folder_dialog(_ctx: &Ctx) -> Option<PathBuf> {
+    None
 }
 
 /// Question with two buttons; true when the user chose `ok`.
