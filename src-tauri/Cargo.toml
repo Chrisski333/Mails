@@ -58,6 +58,21 @@ image = { version = "0.25.10", default-features = false, features = ["jpeg", "pn
 encoding_rs = "0.8.44"
 iana-time-zone = "0.1.65"
 outlook-pst = "1.2"
+# Encryption and signatures: OpenPGP (rpgp) and the primitives for S/MIME.
+pgp = "0.23"
+rsa = "0.10"
+p256 = { version = "0.14", features = ["ecdh", "ecdsa"] }
+p384 = { version = "0.14", features = ["ecdh", "ecdsa"] }
+p521 = { version = "0.14", features = ["ecdh", "ecdsa"] }
+ecdsa = { version = "0.17", features = ["der", "algorithm", "sha2"] }
+aes = "0.9"
+cbc = { version = "0.2", features = ["alloc"] }
+aes-kw = "0.3"
+des = "0.9"
+rc2 = "0.9"
+sha1 = "0.11"
+hmac = "0.13"
+pbkdf2 = "0.13"
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-single-instance = { version = "2.5", features = ["deep-link"] }

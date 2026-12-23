@@ -25,6 +25,7 @@ pub mod filelink;
 pub mod files;
 pub mod i18n;
 pub mod json;
+pub mod crypto;
 pub mod keystore;
 pub mod mail;
 pub mod net;
