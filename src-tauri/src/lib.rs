@@ -21,6 +21,7 @@ pub mod api;
 pub mod autoconfig;
 pub mod contacts;
 pub mod error;
+pub mod filelink;
 pub mod files;
 pub mod i18n;
 pub mod json;
