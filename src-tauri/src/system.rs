@@ -107,7 +107,7 @@ pub async fn folder_dialog(_ctx: &Ctx) -> Option<PathBuf> {
 
 /// Question with two buttons; true when the user chose `ok`.
 pub async fn confirm(ctx: &Ctx, warning: bool, title: &str, text: &str, ok: &str, cancel: &str) -> bool {
-    let mut d = ctx
+    let d = ctx
         .app
         .dialog()
         .message(text)
@@ -115,9 +115,7 @@ pub async fn confirm(ctx: &Ctx, warning: bool, title: &str, text: &str, ok: &str
         .kind(if warning { MessageDialogKind::Warning } else { MessageDialogKind::Info })
         .buttons(MessageDialogButtons::OkCancelCustom(ok.to_string(), cancel.to_string()));
     #[cfg(desktop)]
-    {
-        d = d.parent(&ctx.window);
-    }
+    let d = d.parent(&ctx.window);
     tokio::task::spawn_blocking(move || d.blocking_show()).await.unwrap_or(false)
 }
 
