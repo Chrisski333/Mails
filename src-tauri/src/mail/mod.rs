@@ -1,32 +1,191 @@
-pub mod mime;
-pub mod rules;
-pub mod checks;
-pub mod cache;
+//! Everything about messages: the backends of the account kinds, the
+//! local cache, composing and parsing, and the mail service the windows
+//! talk to.
+//!
+//! | module    | what it does                                           |
+//! |-----------|--------------------------------------------------------|
+//! | service   | the requests of the windows on top of the backends     |
+//! | backend   | one interface over all account kinds                   |
+//! | imap, pop3 + local, graph, gmail, jmap | the account kinds         |
+//! | smtp      | sending for IMAP and POP3 accounts                     |
+//! | conn, http| line connections (TLS) and API requests                |
+//! | cache     | SQLite cache with full-text search (offline, search)   |
+//! | mime, compose | reading and writing messages                       |
+//! | search    | the search language and its server translations        |
+//! | checks    | sender verification, look-alikes, risky attachments,   |
+//! |           | unsubscribing, read receipts                           |
+//! | rules     | rules and blocked senders                              |
+//! | watch     | push notification of new mail                          |
+//! | crypto    | OpenPGP and S/MIME                                     |
+
 pub mod backend;
-pub mod jmap;
-pub mod gmail;
-pub mod http;
-pub mod graph;
-pub mod imap;
-pub mod local;
-pub mod search;
-pub mod conn;
-pub mod smtp;
-pub mod pop3;
+pub mod cache;
+pub mod checks;
 pub mod compose;
+pub mod conn;
+pub mod crypto;
+pub mod gmail;
+pub mod graph;
+pub mod http;
+pub mod imap;
+pub mod jmap;
+pub mod local;
+pub mod mime;
+pub mod pop3;
+pub mod rules;
+pub mod search;
+pub mod service;
+pub mod smtp;
+pub mod watch;
+
 use crate::api::Ctx;
 use crate::error::{ApiError, ApiResult};
-use serde_json::Value;
+use serde_json::{Value, json};
+use service as svc;
 use std::path::PathBuf;
-use tauri::AppHandle;
-pub async fn dispatch(_ctx: &Ctx, channel: &str) -> ApiResult { Err(ApiError::new(format!("Unknown request: {channel}"), "NOT_AVAILABLE")) }
-pub async fn account_saved(_app: &AppHandle, _before: Option<&Value>, _id: &str) {}
-pub async fn account_deleted(_app: &AppHandle, _id: &str) {}
-pub async fn drag_messages(_ctx: &Ctx) -> ApiResult { Ok(Value::Null) }
-pub fn settings_changed(_app: &AppHandle) {}
-pub fn open_eml_file(_app: &AppHandle, _file: PathBuf) {}
-pub fn start(_app: &AppHandle) {}
-pub fn shutdown(_app: &AppHandle) {}
+use tauri::{AppHandle, Manager};
+
+/// Strings of an argument that should be a list.
+fn strings(v: &Value) -> Vec<String> {
+    v.as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect()
+}
+
+fn index_arg(v: &Value) -> ApiResult<usize> {
+    v.as_u64().map(|n| n as usize).ok_or_else(|| ApiError::msg("Invalid attachment"))
+}
+
+/// The mail:*, cache:* and rules:* channels.
+pub async fn dispatch(ctx: &Ctx, channel: &str) -> ApiResult {
+    let app = &ctx.app;
+    let (a0, a1, a2) = (ctx.str(0), ctx.str(1), ctx.str(2));
+    Ok(match channel {
+        "mail:folders" => json!(svc::list_folders(app, &a0).await?),
+        "mail:list" => svc::list_messages(app, &a0, &a1, ctx.arg(2).as_u64().unwrap_or(0), &ctx.str(3)).await?,
+        "mail:get" => svc::get_message(app, &a0, &a1, ctx.arg(2), ctx.arg(3)).await?,
+        "mail:flags" => {
+            svc::set_flags(app, &a0, &a1, ctx.arg(2), ctx.arg(3)).await?;
+            Value::Null
+        }
+        "mail:tags" => json!(svc::set_tags(app, &a0, &a1, ctx.arg(2), ctx.arg(3), ctx.arg(4)).await?),
+        "mail:move" => svc::move_message(app, &a0, &a1, ctx.arg(2), &ctx.str(3)).await?,
+        "mail:delete" => svc::delete_message(app, &a0, &a1, ctx.arg(2)).await?,
+        "mail:restore" => svc::restore_message(app, &a0, &a1, ctx.arg(2), &ctx.str(3), &ctx.str(4)).await?,
+        "mail:spam" => svc::mark_spam(app, &a0, &a1, ctx.arg(2), ctx.arg(3)).await?,
+        "mail:notSpam" => svc::unmark_spam(app, &a0, &a1, ctx.arg(2), ctx.arg(3)).await?,
+        "mail:send" => {
+            svc::send_mail(app, &a0, ctx.arg(1)).await?;
+            Value::Null
+        }
+        "mail:saveDraft" => svc::save_draft(app, &a0, ctx.arg(1), ctx.arg(2)).await?,
+        "mail:deleteDraft" => {
+            svc::delete_draft(app, &a0, ctx.arg(1)).await?;
+            Value::Null
+        }
+        "mail:draftAttachments" => svc::draft_attachments(app, &a0, &a1, ctx.arg(2)).await?,
+        "mail:createFolder" => json!(svc::create_folder(app, &a0, &a1, &a2).await?),
+        "mail:renameFolder" => json!(svc::rename_folder(app, &a0, &a1, &a2).await?),
+        "mail:deleteFolder" => {
+            svc::delete_folder(app, &a0, &a1).await?;
+            Value::Null
+        }
+        "mail:receipt" => json!(svc::answer_receipt(app, &a0, &a1, ctx.arg(2), crate::json::truthy(ctx.arg(3)), ctx.arg(4)).await?),
+        "mail:smart" => svc::smart_list(app, &strings(ctx.arg(0)), &a1, &a2, ctx.arg(3)).await,
+        "mail:contactHistory" => svc::contact_history(app, &strings(ctx.arg(0)), &strings(ctx.arg(1))).await,
+        "rules:apply" => json!(svc::apply_rules(app, &a0).await?),
+        "mail:cleanup" => json!(svc::cleanup(app, &a0).await?),
+        "mail:emptyTrash" => json!(svc::empty_trash(app, &a0, &a1).await?),
+        "mail:quota" => svc::quota(app, &a0).await?,
+        "mail:unsubscribe" => svc::unsubscribe_from(app, &a0, &a1, ctx.arg(2)).await?,
+        "mail:setOfflineFolder" => svc::set_offline_folder(app, &a0, &a1, crate::json::truthy(ctx.arg(2))).await?,
+        "mail:offlineStatus" => svc::offline_status(app, &a0).await?,
+        "mail:attachmentList" => svc::attachment_list(app, ctx.arg(0).as_array().map_or(&[][..], |v| &v[..])).await,
+        "mail:saveAttachment" => {
+            let (name, _, content) = svc::get_attachment(app, &a0, &a1, ctx.arg(2), index_arg(ctx.arg(3))?).await?;
+            let Some(file) = crate::system::save_download_dialog(ctx, &crate::files::safe_file_name(&name)).await else { return Ok(json!(false)) };
+            std::fs::write(&file, content)?;
+            checks::mark_downloaded(&file);
+            json!(true)
+        }
+        "mail:previewAttachment" => {
+            let (name, ctype, content) = svc::get_attachment(app, &a0, &a1, ctx.arg(2), index_arg(ctx.arg(3))?).await?;
+            let p = svc::preview_of(&name, &ctype, &content);
+            if p["kind"] == "pdf" {
+                // PDFs open in the system's viewer.
+                let file = ctx.state().fresh_temp_dir()?.join(crate::files::safe_file_name_or(&name, "document.pdf"));
+                std::fs::write(&file, &content)?;
+                use tauri_plugin_opener::OpenerExt;
+                let _ = app.opener().open_path(file.to_string_lossy(), None::<&str>);
+            }
+            p
+        }
+        "mail:saveAllAttachments" => {
+            let Some(dir) = crate::system::folder_dialog(ctx).await else { return Ok(Value::Null) };
+            let saved = svc::save_attachments_to(app, &[json!({ "accountId": a0, "folder": a1, "uid": ctx.arg(2) })], &dir).await?;
+            json!({ "count": saved.len(), "folder": dir.to_string_lossy() })
+        }
+        "mail:saveAttachmentsTo" => {
+            let Some(dir) = crate::system::folder_dialog(ctx).await else { return Ok(Value::Null) };
+            let saved = svc::save_attachments_to(app, ctx.arg(0).as_array().map_or(&[][..], |v| &v[..]), &dir).await?;
+            json!({ "count": saved.len(), "folder": dir.to_string_lossy() })
+        }
+        "accounts:test" => {
+            let account = svc::open(app, &a0)?;
+            svc::test_account(app, &account).await?;
+            json!(true)
+        }
+        "masked:list" => jmap::masked_list(&svc::open(app, &a0)?).await?,
+        "masked:create" => jmap::masked_create(&svc::open(app, &a0)?, ctx.arg(1)).await?,
+        "masked:setState" => {
+            jmap::masked_set_state(&svc::open(app, &a0)?, &a1, &a2).await?;
+            json!(true)
+        }
+        "cache:folders" => svc::cached_folders(app, &a0).await?,
+        "cache:list" => svc::cached_list(app, &a0, &a1).await?,
+        "cache:search" => svc::search_all(app, &strings(ctx.arg(0)), &a1).await?,
+        "cache:stats" => svc::cache_stats().await,
+        "cache:clear" => {
+            svc::clear_cache().await;
+            crate::sysindex::update_soon(app);
+            Value::Null
+        }
+        _ => return Err(ApiError::new(format!("Unknown request: {channel}"), "NOT_AVAILABLE")),
+    })
+}
+
+pub async fn account_saved(app: &AppHandle, before: Option<&Value>, id: &str) {
+    svc::account_saved(app, before, id).await;
+    watch::restart(app, id);
+}
+
+pub async fn account_deleted(app: &AppHandle, id: &str) {
+    svc::account_deleted(app, id).await;
+}
+
+/// Messages dragged out of the list (as .eml files).
+pub async fn drag_messages(_ctx: &Ctx) -> ApiResult {
+    Ok(Value::Null)
+}
+
+/// Settings changed: the "push" setting starts or stops watchers.
+pub fn settings_changed(app: &AppHandle) {
+    watch::sync(app);
+}
+
+/// An .eml file opened with the program.
+pub fn open_eml_file(app: &AppHandle, file: PathBuf) {
+    svc::open_file(app, file);
+}
+
+/// Start the background services (once the settings can be read).
+pub fn start(app: &AppHandle) {
+    let state = app.state::<crate::state::App>();
+    cache::init(state.data_dir.join("mailcache"));
+    watch::sync(app);
+}
+
+pub fn shutdown(_app: &AppHandle) {
+    watch::stop_all();
+}
 
 /// One page of a list (newest first already).
 pub fn page_of<T>(all: Vec<T>, page: u64, size: Option<u64>) -> Vec<T> {

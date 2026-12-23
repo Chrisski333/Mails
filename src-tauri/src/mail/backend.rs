@@ -19,6 +19,15 @@ use super::{gmail, graph, imap, jmap, local};
 use crate::error::ApiResult;
 use serde_json::Value;
 use tauri::AppHandle;
+use std::future::Future;
+use std::pin::Pin;
+
+/// The backends' futures behind a pointer: keeps the types small and lets
+/// the compiler prove them `Send` where they are created (async closures
+/// deep inside the IMAP code otherwise defeat that proof).
+fn boxed<'a, T>(f: impl Future<Output = T> + Send + 'a) -> Pin<Box<dyn Future<Output = T> + Send + 'a>> {
+    Box::pin(f)
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -77,11 +86,11 @@ impl<'a> Backend<'a> {
     pub async fn list_folders(&self) -> ApiResult<Vec<Value>> {
         let (app, a) = (self.app, self.account);
         match self.kind {
-            Kind::Imap => imap::list_folders(app, a).await,
-            Kind::Pop3 => local::list_folders(app, a).await,
-            Kind::Graph => graph::list_folders(app, a).await,
-            Kind::Gmail => gmail::list_folders(app, a).await,
-            Kind::Jmap => jmap::list_folders(a).await,
+            Kind::Imap => boxed(imap::list_folders(app, a)).await,
+            Kind::Pop3 => boxed(local::list_folders(app, a)).await,
+            Kind::Graph => boxed(graph::list_folders(app, a)).await,
+            Kind::Gmail => boxed(gmail::list_folders(app, a)).await,
+            Kind::Jmap => boxed(jmap::list_folders(a)).await,
         }
     }
 
@@ -89,11 +98,11 @@ impl<'a> Backend<'a> {
     pub async fn list_messages(&self, folder: &str, page: u64, query: &str, size: Option<u64>) -> ApiResult<Value> {
         let (app, a) = (self.app, self.account);
         match self.kind {
-            Kind::Imap => imap::list_messages(app, a, folder, page, query, size).await,
-            Kind::Pop3 => local::list_messages(app, a, folder, page, query, size).await,
-            Kind::Graph => graph::list_messages(app, a, folder, page, query, size).await,
-            Kind::Gmail => gmail::list_messages(app, a, folder, page, query, size).await,
-            Kind::Jmap => jmap::list_messages(a, folder, page, query, size).await,
+            Kind::Imap => boxed(imap::list_messages(app, a, folder, page, query, size)).await,
+            Kind::Pop3 => boxed(local::list_messages(app, a, folder, page, query, size)).await,
+            Kind::Graph => boxed(graph::list_messages(app, a, folder, page, query, size)).await,
+            Kind::Gmail => boxed(gmail::list_messages(app, a, folder, page, query, size)).await,
+            Kind::Jmap => boxed(jmap::list_messages(a, folder, page, query, size)).await,
         }
     }
 
@@ -101,11 +110,11 @@ impl<'a> Backend<'a> {
     pub async fn raw_message(&self, folder: &str, uid: &Value) -> ApiResult<Vec<u8>> {
         let (app, a) = (self.app, self.account);
         match self.kind {
-            Kind::Imap => imap::raw_message(app, a, folder, uid).await,
-            Kind::Pop3 => local::raw_message(app, a, uid).await,
-            Kind::Graph => graph::raw_message(app, a, uid).await,
-            Kind::Gmail => gmail::raw_message(app, a, uid).await,
-            Kind::Jmap => jmap::raw_message(a, uid).await,
+            Kind::Imap => boxed(imap::raw_message(app, a, folder, uid)).await,
+            Kind::Pop3 => boxed(local::raw_message(app, a, uid)).await,
+            Kind::Graph => boxed(graph::raw_message(app, a, uid)).await,
+            Kind::Gmail => boxed(gmail::raw_message(app, a, uid)).await,
+            Kind::Jmap => boxed(jmap::raw_message(a, uid)).await,
         }
     }
 
@@ -114,7 +123,7 @@ impl<'a> Backend<'a> {
     pub async fn raw_many(&self, folder: &str, uids: &[Value]) -> ApiResult<Vec<(Value, Vec<u8>)>> {
         if self.kind == Kind::Imap {
             let nums: Vec<u32> = uids.iter().filter_map(|u| u.as_u64().map(|n| n as u32)).collect();
-            let got = imap::raw_many(self.app, self.account, folder, &nums).await?;
+            let got = boxed(imap::raw_many(self.app, self.account, folder, &nums)).await?;
             return Ok(got.into_iter().map(|(u, raw)| (Value::from(u), raw)).collect());
         }
         let mut out = Vec::new();
@@ -132,11 +141,11 @@ impl<'a> Backend<'a> {
     pub async fn set_flags(&self, folder: &str, uid: &Value, flags: &Value) -> ApiResult<()> {
         let (app, a) = (self.app, self.account);
         match self.kind {
-            Kind::Imap => imap::set_flags(app, a, folder, uid, flags).await,
-            Kind::Pop3 => local::set_flags(app, a, uid, flags).await,
-            Kind::Graph => graph::set_flags(app, a, uid, flags).await,
-            Kind::Gmail => gmail::set_flags(app, a, uid, flags).await,
-            Kind::Jmap => jmap::set_flags(a, uid, flags).await,
+            Kind::Imap => boxed(imap::set_flags(app, a, folder, uid, flags)).await,
+            Kind::Pop3 => boxed(local::set_flags(app, a, uid, flags)).await,
+            Kind::Graph => boxed(graph::set_flags(app, a, uid, flags)).await,
+            Kind::Gmail => boxed(gmail::set_flags(app, a, uid, flags)).await,
+            Kind::Jmap => boxed(jmap::set_flags(a, uid, flags)).await,
         }
     }
 
@@ -144,11 +153,11 @@ impl<'a> Backend<'a> {
     pub async fn set_tags(&self, folder: &str, uid: &Value, add: &[Value], remove: &[Value]) -> ApiResult<Vec<String>> {
         let (app, a) = (self.app, self.account);
         match self.kind {
-            Kind::Imap => imap::set_tags(app, a, folder, uid, add, remove).await,
-            Kind::Pop3 => local::set_tags(app, a, uid, add, remove).await,
-            Kind::Graph => graph::set_tags(app, a, uid, add, remove).await,
-            Kind::Gmail => gmail::set_tags(app, a, uid, add, remove).await,
-            Kind::Jmap => jmap::set_tags(a, uid, add, remove).await,
+            Kind::Imap => boxed(imap::set_tags(app, a, folder, uid, add, remove)).await,
+            Kind::Pop3 => boxed(local::set_tags(app, a, uid, add, remove)).await,
+            Kind::Graph => boxed(graph::set_tags(app, a, uid, add, remove)).await,
+            Kind::Gmail => boxed(gmail::set_tags(app, a, uid, add, remove)).await,
+            Kind::Jmap => boxed(jmap::set_tags(a, uid, add, remove)).await,
         }
     }
 
@@ -156,11 +165,11 @@ impl<'a> Backend<'a> {
     pub async fn move_message(&self, folder: &str, uid: &Value, target: &str) -> ApiResult<Value> {
         let (app, a) = (self.app, self.account);
         match self.kind {
-            Kind::Imap => imap::move_message(app, a, folder, uid, target).await,
-            Kind::Pop3 => local::move_message(app, a, uid, target).await,
-            Kind::Graph => graph::move_message(app, a, uid, target).await,
-            Kind::Gmail => gmail::move_message(app, a, folder, uid, target).await,
-            Kind::Jmap => jmap::move_message(a, uid, target).await,
+            Kind::Imap => boxed(imap::move_message(app, a, folder, uid, target)).await,
+            Kind::Pop3 => boxed(local::move_message(app, a, uid, target)).await,
+            Kind::Graph => boxed(graph::move_message(app, a, uid, target)).await,
+            Kind::Gmail => boxed(gmail::move_message(app, a, folder, uid, target)).await,
+            Kind::Jmap => boxed(jmap::move_message(a, uid, target)).await,
         }
     }
 
@@ -168,11 +177,11 @@ impl<'a> Backend<'a> {
     pub async fn expunge(&self, folder: &str, uid: &Value) -> ApiResult<()> {
         let (app, a) = (self.app, self.account);
         match self.kind {
-            Kind::Imap => imap::expunge(app, a, folder, uid).await,
-            Kind::Pop3 => local::expunge(app, a, uid).await,
-            Kind::Graph => graph::expunge(app, a, uid).await,
-            Kind::Gmail => gmail::expunge(app, a, uid).await,
-            Kind::Jmap => jmap::expunge(a, uid).await,
+            Kind::Imap => boxed(imap::expunge(app, a, folder, uid)).await,
+            Kind::Pop3 => boxed(local::expunge(app, a, uid)).await,
+            Kind::Graph => boxed(graph::expunge(app, a, uid)).await,
+            Kind::Gmail => boxed(gmail::expunge(app, a, uid)).await,
+            Kind::Jmap => boxed(jmap::expunge(a, uid)).await,
         }
     }
 
@@ -180,55 +189,55 @@ impl<'a> Backend<'a> {
     pub async fn append(&self, folder: &str, raw: &[u8], flags: &Value) -> ApiResult<Value> {
         let (app, a) = (self.app, self.account);
         match self.kind {
-            Kind::Imap => imap::append(app, a, folder, raw, flags).await,
-            Kind::Pop3 => local::append(app, a, folder, raw, flags).await,
-            Kind::Graph => graph::append(app, a, folder, raw, flags).await,
-            Kind::Gmail => gmail::append(app, a, folder, raw, flags).await,
-            Kind::Jmap => jmap::append(a, folder, raw, flags).await,
+            Kind::Imap => boxed(imap::append(app, a, folder, raw, flags)).await,
+            Kind::Pop3 => boxed(local::append(app, a, folder, raw, flags)).await,
+            Kind::Graph => boxed(graph::append(app, a, folder, raw, flags)).await,
+            Kind::Gmail => boxed(gmail::append(app, a, folder, raw, flags)).await,
+            Kind::Jmap => boxed(jmap::append(a, folder, raw, flags)).await,
         }
     }
 
     pub async fn find_by_message_id(&self, folder: &str, message_id: &str) -> ApiResult<Value> {
         let (app, a) = (self.app, self.account);
         match self.kind {
-            Kind::Imap => imap::find_by_message_id(app, a, folder, message_id).await,
-            Kind::Pop3 => local::find_by_message_id(app, a, folder, message_id).await,
-            Kind::Graph => graph::find_by_message_id(app, a, folder, message_id).await,
-            Kind::Gmail => gmail::find_by_message_id(app, a, folder, message_id).await,
-            Kind::Jmap => jmap::find_by_message_id(a, folder, message_id).await,
+            Kind::Imap => boxed(imap::find_by_message_id(app, a, folder, message_id)).await,
+            Kind::Pop3 => boxed(local::find_by_message_id(app, a, folder, message_id)).await,
+            Kind::Graph => boxed(graph::find_by_message_id(app, a, folder, message_id)).await,
+            Kind::Gmail => boxed(gmail::find_by_message_id(app, a, folder, message_id)).await,
+            Kind::Jmap => boxed(jmap::find_by_message_id(a, folder, message_id)).await,
         }
     }
 
     pub async fn create_folder(&self, parent: &str, name: &str) -> ApiResult<String> {
         let (app, a) = (self.app, self.account);
         match self.kind {
-            Kind::Imap => imap::create_folder(app, a, parent, name).await,
-            Kind::Pop3 => local::create_folder(app, a, parent, name).await,
-            Kind::Graph => graph::create_folder(app, a, parent, name).await,
-            Kind::Gmail => gmail::create_folder(app, a, parent, name).await,
-            Kind::Jmap => jmap::create_folder(a, parent, name).await,
+            Kind::Imap => boxed(imap::create_folder(app, a, parent, name)).await,
+            Kind::Pop3 => boxed(local::create_folder(app, a, parent, name)).await,
+            Kind::Graph => boxed(graph::create_folder(app, a, parent, name)).await,
+            Kind::Gmail => boxed(gmail::create_folder(app, a, parent, name)).await,
+            Kind::Jmap => boxed(jmap::create_folder(a, parent, name)).await,
         }
     }
 
     pub async fn rename_folder(&self, path: &str, name: &str) -> ApiResult<String> {
         let (app, a) = (self.app, self.account);
         match self.kind {
-            Kind::Imap => imap::rename_folder(app, a, path, name).await,
-            Kind::Pop3 => local::rename_folder(app, a, path, name).await,
-            Kind::Graph => graph::rename_folder(app, a, path, name).await,
-            Kind::Gmail => gmail::rename_folder(app, a, path, name).await,
-            Kind::Jmap => jmap::rename_folder(a, path, name).await,
+            Kind::Imap => boxed(imap::rename_folder(app, a, path, name)).await,
+            Kind::Pop3 => boxed(local::rename_folder(app, a, path, name)).await,
+            Kind::Graph => boxed(graph::rename_folder(app, a, path, name)).await,
+            Kind::Gmail => boxed(gmail::rename_folder(app, a, path, name)).await,
+            Kind::Jmap => boxed(jmap::rename_folder(a, path, name)).await,
         }
     }
 
     pub async fn delete_folder(&self, path: &str) -> ApiResult<()> {
         let (app, a) = (self.app, self.account);
         match self.kind {
-            Kind::Imap => imap::delete_folder(app, a, path).await,
-            Kind::Pop3 => local::delete_folder(app, a, path).await,
-            Kind::Graph => graph::delete_folder(app, a, path).await,
-            Kind::Gmail => gmail::delete_folder(app, a, path).await,
-            Kind::Jmap => jmap::delete_folder(a, path).await,
+            Kind::Imap => boxed(imap::delete_folder(app, a, path)).await,
+            Kind::Pop3 => boxed(local::delete_folder(app, a, path)).await,
+            Kind::Graph => boxed(graph::delete_folder(app, a, path)).await,
+            Kind::Gmail => boxed(gmail::delete_folder(app, a, path)).await,
+            Kind::Jmap => boxed(jmap::delete_folder(a, path)).await,
         }
     }
 
@@ -238,7 +247,7 @@ impl<'a> Backend<'a> {
     pub async fn send(&self, from: &Addr, rcpt: &[String], wire: &[u8], copy: &[u8], sent_folder: Option<&str>) -> ApiResult<()> {
         let (app, a) = (self.app, self.account);
         match self.kind {
-            Kind::Imap => imap::send(app, a, &from.address, rcpt, wire, copy, sent_folder).await,
+            Kind::Imap => boxed(imap::send(app, a, &from.address, rcpt, wire, copy, sent_folder)).await,
             Kind::Pop3 => {
                 super::smtp::send(app, a, &from.address, rcpt, wire).await?;
                 if sent_folder.is_some() {
@@ -248,9 +257,9 @@ impl<'a> Backend<'a> {
             }
             // Graph and Gmail take the full source and deliver to all
             // recipients (Bcc included), filing it in "Sent" themselves.
-            Kind::Graph => graph::send(app, a, copy).await,
-            Kind::Gmail => gmail::send(app, a, copy).await,
-            Kind::Jmap => jmap::send(a, from, rcpt, wire, copy, sent_folder).await,
+            Kind::Graph => boxed(graph::send(app, a, copy)).await,
+            Kind::Gmail => boxed(gmail::send(app, a, copy)).await,
+            Kind::Jmap => boxed(jmap::send(a, from, rcpt, wire, copy, sent_folder)).await,
         }
     }
 
@@ -258,19 +267,19 @@ impl<'a> Backend<'a> {
     pub async fn purge_older(&self, folder: &str, days: i64) -> ApiResult<usize> {
         let (app, a) = (self.app, self.account);
         match self.kind {
-            Kind::Imap => imap::purge_older(app, a, folder, days).await,
-            Kind::Pop3 => local::purge_older(app, a, folder, days).await,
-            Kind::Graph => graph::purge_older(app, a, folder, days).await,
-            Kind::Gmail => gmail::purge_older(app, a, folder, days).await,
-            Kind::Jmap => jmap::purge_older(a, folder, days).await,
+            Kind::Imap => boxed(imap::purge_older(app, a, folder, days)).await,
+            Kind::Pop3 => boxed(local::purge_older(app, a, folder, days)).await,
+            Kind::Graph => boxed(graph::purge_older(app, a, folder, days)).await,
+            Kind::Gmail => boxed(gmail::purge_older(app, a, folder, days)).await,
+            Kind::Jmap => boxed(jmap::purge_older(a, folder, days)).await,
         }
     }
 
     /// { used, limit } in bytes, or null.
     pub async fn quota(&self) -> ApiResult<Value> {
         match self.kind {
-            Kind::Imap => imap::quota(self.app, self.account).await,
-            Kind::Jmap => jmap::quota(self.account).await,
+            Kind::Imap => boxed(imap::quota(self.app, self.account)).await,
+            Kind::Jmap => boxed(jmap::quota(self.account)).await,
             _ => Ok(Value::Null),
         }
     }
@@ -279,11 +288,11 @@ impl<'a> Backend<'a> {
     pub async fn test(&self) -> ApiResult<()> {
         let (app, a) = (self.app, self.account);
         match self.kind {
-            Kind::Imap => imap::test(app, a).await,
-            Kind::Pop3 => local::test(app, a).await,
-            Kind::Graph => graph::test(app, a).await,
-            Kind::Gmail => gmail::test(app, a).await,
-            Kind::Jmap => jmap::test(a).await,
+            Kind::Imap => boxed(imap::test(app, a)).await,
+            Kind::Pop3 => boxed(local::test(app, a)).await,
+            Kind::Graph => boxed(graph::test(app, a)).await,
+            Kind::Gmail => boxed(gmail::test(app, a)).await,
+            Kind::Jmap => boxed(jmap::test(a)).await,
         }
     }
 
@@ -291,9 +300,9 @@ impl<'a> Backend<'a> {
     pub async fn changes(&self, cursor: Option<&str>) -> ApiResult<Option<(String, bool)>> {
         let (app, a) = (self.app, self.account);
         Ok(match self.kind {
-            Kind::Graph => Some(graph::changes(app, a, cursor).await?),
-            Kind::Gmail => Some(gmail::changes(app, a, cursor).await?),
-            Kind::Jmap => Some(jmap::changes(a, cursor).await?),
+            Kind::Graph => Some(boxed(graph::changes(app, a, cursor)).await?),
+            Kind::Gmail => Some(boxed(gmail::changes(app, a, cursor)).await?),
+            Kind::Jmap => Some(boxed(jmap::changes(a, cursor)).await?),
             _ => None,
         })
     }
