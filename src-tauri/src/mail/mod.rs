@@ -1,4 +1,8 @@
 pub mod mime;
+pub mod jmap;
+pub mod gmail;
+pub mod http;
+pub mod graph;
 pub mod imap;
 pub mod local;
 pub mod search;
