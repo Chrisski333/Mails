@@ -119,3 +119,37 @@ jobs:
           name: android-debug-apk
           path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
           retention-days: 7
+
+  e2e-linux:
+    # The real program against a local mail server (test/e2e/run.sh):
+    # IMAP, POP3 and SMTP over TLS, folders, flags, OpenPGP, the interface.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: e2e
+      - name: Linux libraries and test tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libsecret-1-dev libssl-dev webkit2gtk-driver xvfb dbus
+          cargo install tauri-driver --locked
+      - run: cargo build --manifest-path src-tauri/Cargo.toml
+      - run: test/e2e/run.sh
+        env:
+          E2E_OUT: ${{ runner.temp }}
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: e2e-screenshot
+          path: ${{ runner.temp }}/*.png
+          retention-days: 7

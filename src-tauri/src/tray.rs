@@ -121,7 +121,7 @@ pub fn set_unread(app: &AppHandle, count: u32, overlay: Option<&str>) {
             .and_then(|u| u.split_once(";base64,").map(|(_, b)| b.to_string()))
             .and_then(|b| base64::Engine::decode(&base64::engine::general_purpose::STANDARD, b).ok())
             .and_then(|bytes| Image::from_bytes(&bytes).ok().map(|i| i.to_owned()));
-        let _ = win.window().set_overlay_icon(img);
+        let _ = win.set_overlay_icon(img);
     }
     #[cfg(not(target_os = "windows"))]
     {
