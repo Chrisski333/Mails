@@ -138,9 +138,8 @@ jobs:
           key: android-release
       - run: npm ci
       - name: Android project
-        env:
-          NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
         run: |
+          export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           [ -d src-tauri/gen/android ] || npx tauri android init --ci
       - name: Signing key (when configured)
         env:
@@ -155,9 +154,8 @@ jobs:
           fi
           node scripts/android-signing.js
       - name: Build
-        env:
-          NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
         run: |
+          export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           node scripts/mobile-config.js "$RUNNER_TEMP/mobile.json" android
           npx tauri android build --apk --aab --config "$RUNNER_TEMP/mobile.json"
       - name: Attach

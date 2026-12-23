@@ -106,14 +106,13 @@ jobs:
           key: android-app
       - run: npm ci
       - name: Android project
-        env:
-          NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
         run: |
+          export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           [ -d src-tauri/gen/android ] || npx tauri android init --ci
       - name: Build
-        env:
-          NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
-        run: npx tauri android build --debug --apk --target aarch64
+        run: |
+          export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          npx tauri android build --debug --apk --target aarch64
       - uses: actions/upload-artifact@v5
         with:
           name: android-debug-apk
