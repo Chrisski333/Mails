@@ -171,6 +171,7 @@ pub async fn drag_messages(_ctx: &Ctx) -> ApiResult {
 pub fn settings_changed(app: &AppHandle) {
     watch::sync(app);
     crate::contacts::start(app);
+    crate::scheduler::start(app);
 }
 
 /// An .eml file opened with the program.
