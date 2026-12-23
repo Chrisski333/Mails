@@ -1,0 +1,181 @@
+# Builds AUTEVICO Bureau Mails for Windows, macOS and Linux (and Android)
+# and attaches the installers to the GitHub release of the pushed tag
+# (e.g. v3.4.0). Can also be started by hand for an existing tag.
+#
+# Repository settings (Settings → Secrets and variables → Actions) used:
+#   MAILS_GOOGLE_CLIENT_ID, MAILS_GOOGLE_CLIENT_SECRET, MAILS_MS_CLIENT_ID
+#     built-in sign-in for Gmail and Outlook (secrets or variables);
+#   MAILS_GOOGLE_ANDROID_CLIENT_ID, MAILS_GOOGLE_IOS_CLIENT_ID
+#     Gmail sign-in of the phone apps;
+#   TAURI_SIGNING_PRIVATE_KEY, TAURI_SIGNING_PRIVATE_KEY_PASSWORD (secrets)
+#   and MAILS_UPDATER_PUBKEY (variable): signed updates. Without them the
+#     program only tells about new versions and opens the release page.
+#   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS,
+#     ANDROID_KEY_PASSWORD (secrets): a signed Android app; without them an
+#     unsigned one is attached.
+# No code-signing certificates for Windows / macOS are configured: the
+# installers are unsigned (Windows SmartScreen and macOS Gatekeeper warn).
+name: Build & Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag to build (e.g. v3.4.0)'
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+  MAILS_GOOGLE_CLIENT_ID: ${{ vars.MAILS_GOOGLE_CLIENT_ID || secrets.MAILS_GOOGLE_CLIENT_ID }}
+  MAILS_GOOGLE_CLIENT_SECRET: ${{ secrets.MAILS_GOOGLE_CLIENT_SECRET }}
+  MAILS_MS_CLIENT_ID: ${{ vars.MAILS_MS_CLIENT_ID || secrets.MAILS_MS_CLIENT_ID }}
+  MAILS_GOOGLE_ANDROID_CLIENT_ID: ${{ vars.MAILS_GOOGLE_ANDROID_CLIENT_ID || secrets.MAILS_GOOGLE_ANDROID_CLIENT_ID }}
+  MAILS_GOOGLE_IOS_CLIENT_ID: ${{ vars.MAILS_GOOGLE_IOS_CLIENT_ID || secrets.MAILS_GOOGLE_IOS_CLIENT_ID }}
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Create the release (draft until all builds are attached)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --draft --title "AUTEVICO Bureau Mails ${TAG#v}" --generate-notes
+
+  desktop:
+    needs: release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            args: ''
+          - os: macos-latest
+            args: --target universal-apple-darwin
+          - os: ubuntu-22.04
+            args: ''
+    runs-on: ${{ matrix.os }}
+    env:
+      MAILS_UPDATER_PUBKEY: ${{ vars.MAILS_UPDATER_PUBKEY }}
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Linux libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libsecret-1-dev libssl-dev patchelf rpm
+      - run: npm ci
+      - run: node --test test/
+      - name: Updater settings (only with a signing key)
+        shell: bash
+        run: |
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ] && [ -n "$MAILS_UPDATER_PUBKEY" ]; then
+            printf '{"bundle":{"createUpdaterArtifacts":true},"plugins":{"updater":{"pubkey":"%s"}}}' "$MAILS_UPDATER_PUBKEY" > "$RUNNER_TEMP/updater.json"
+            echo "UPDATER_ARGS=--config $RUNNER_TEMP/updater.json" >> "$GITHUB_ENV"
+          fi
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ env.TAG }}
+          releaseDraft: true
+          includeUpdaterJson: ${{ env.UPDATER_ARGS != '' }}
+          args: ${{ matrix.args }} ${{ env.UPDATER_ARGS }}
+      - name: Portable program (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $dir = "AUTEVICO Bureau Mails Portable"
+          New-Item -ItemType Directory -Force "$dir/Mails-data" | Out-Null
+          Copy-Item src-tauri/target/release/mails.exe "$dir/Mails.exe"
+          $version = $env:TAG.TrimStart('v')
+          Compress-Archive -Path $dir -DestinationPath "Mails_${version}_x64_portable.zip"
+          gh release upload $env:TAG "Mails_${version}_x64_portable.zip" --clobber
+
+  android:
+    needs: release
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: android-release
+      - run: npm ci
+      - name: Android project
+        env:
+          NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
+        run: |
+          [ -d src-tauri/gen/android ] || npx tauri android init --ci
+      - name: Signing key (when configured)
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE" ]; then
+            echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/upload.jks"
+            printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$RUNNER_TEMP/upload.jks" "$STORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > src-tauri/gen/android/keystore.properties
+          fi
+          node scripts/android-signing.js
+      - name: Build
+        env:
+          NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
+        run: |
+          node scripts/mobile-config.js "$RUNNER_TEMP/mobile.json" android
+          npx tauri android build --apk --aab --config "$RUNNER_TEMP/mobile.json"
+      - name: Attach
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          V="${TAG#v}"
+          shopt -s globstar nullglob
+          for f in src-tauri/gen/android/app/build/outputs/apk/**/*.apk; do cp "$f" "Mails_${V}_android_$(basename "$(dirname "$f")").apk"; done
+          for f in src-tauri/gen/android/app/build/outputs/bundle/**/*.aab; do cp "$f" "Mails_${V}_android.aab"; done
+          gh release upload "$TAG" Mails_*_android*.apk Mails_*_android.aab --clobber
+
+  publish:
+    # The release becomes visible once every build is attached.
+    needs: [desktop, android]
+    if: always() && needs.desktop.result == 'success'
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --draft=false
