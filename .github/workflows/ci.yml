@@ -85,7 +85,6 @@ jobs:
 
   android-app:
     # A complete Android app (debug, unsigned for the store) as artifact.
-    needs: mobile-core
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
