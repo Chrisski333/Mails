@@ -3220,6 +3220,7 @@ dependencies = [
  "core-foundation",
  "des",
  "ecdsa",
+ "ed25519-dalek",
  "encoding_rs",
  "futures-util",
  "gtk",
@@ -3249,6 +3250,7 @@ dependencies = [
  "rsa",
  "rusqlite",
  "rustls",
+ "rustls-native-certs",
  "rustls-platform-verifier",
  "scrypt",
  "serde",
@@ -3273,6 +3275,7 @@ dependencies = [
  "url",
  "uuid",
  "webkit2gtk",
+ "webpki-root-certs",
  "webview2-com",
  "windows",
 ]

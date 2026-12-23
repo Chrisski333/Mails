@@ -60,19 +60,22 @@ iana-time-zone = "0.1.65"
 outlook-pst = "1.2"
 # Encryption and signatures: OpenPGP (rpgp) and the primitives for S/MIME.
 pgp = "0.23"
-rsa = "0.10"
+rsa = { version = "0.10", features = ["pkcs1v15"] }
 p256 = { version = "0.14", features = ["ecdh", "ecdsa"] }
 p384 = { version = "0.14", features = ["ecdh", "ecdsa"] }
 p521 = { version = "0.14", features = ["ecdh", "ecdsa"] }
 ecdsa = { version = "0.17", features = ["der", "algorithm", "sha2"] }
 aes = "0.9"
-cbc = { version = "0.2", features = ["alloc"] }
+cbc = { version = "0.2", features = ["alloc", "block-padding"] }
 aes-kw = "0.3"
 des = "0.9"
 rc2 = "0.9"
 sha1 = "0.11"
 hmac = "0.13"
 pbkdf2 = "0.13"
+ed25519-dalek = "3"
+rustls-native-certs = "0.8"
+webpki-root-certs = "1"
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-single-instance = { version = "2.5", features = ["deep-link"] }
