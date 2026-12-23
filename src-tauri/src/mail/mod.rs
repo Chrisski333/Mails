@@ -35,7 +35,9 @@ pub mod pop3;
 pub mod rules;
 pub mod search;
 pub mod service;
+pub mod sieve;
 pub mod smtp;
+pub mod vacation;
 pub mod watch;
 
 use crate::api::Ctx;
@@ -137,6 +139,19 @@ pub async fn dispatch(ctx: &Ctx, channel: &str) -> ApiResult {
         "masked:create" => jmap::masked_create(&svc::open(app, &a0)?, ctx.arg(1)).await?,
         "masked:setState" => {
             jmap::masked_set_state(&svc::open(app, &a0)?, &a1, &a2).await?;
+            json!(true)
+        }
+        "vacation:get" => vacation::get(app, &svc::open(app, &a0)?, ctx.arg(1)).await?,
+        "vacation:set" => {
+            let account = svc::open(app, &a0)?;
+            let server = ctx.arg(2);
+            vacation::set(app, &account, ctx.arg(1), server).await?;
+            // Another Sieve server than the incoming one: remember it.
+            let host = server["host"].as_str().unwrap_or_default().trim();
+            if !host.is_empty() && vacation::method_of(&account) == "sieve" {
+                let port = server["port"].as_u64().or_else(|| server["port"].as_str().and_then(|p| p.parse().ok())).unwrap_or(4190);
+                svc::store(app)?.save_account(&json!({ "id": a0, "sieve": { "host": host, "port": port } }))?;
+            }
             json!(true)
         }
         "cache:folders" => svc::cached_folders(app, &a0).await?,

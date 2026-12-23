@@ -2669,6 +2669,7 @@ dependencies = [
  "futures-util",
  "gtk",
  "hickory-resolver",
+ "iana-time-zone",
  "idna",
  "image",
  "keyring",
