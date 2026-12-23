@@ -82,6 +82,8 @@ tauri-plugin-single-instance = { version = "2.5", features = ["deep-link"] }
 tauri-plugin-updater = "2.14"
 # Master key in the credential store of the operating system (secrets.rs).
 keyring = "4.2"
+# Messages dragged out of the window as .eml files (mail/mod.rs).
+drag = "2.2"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = "0.19"

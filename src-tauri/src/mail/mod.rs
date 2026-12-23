@@ -256,10 +256,67 @@ pub async fn account_deleted(app: &AppHandle, id: &str) {
     crate::contacts::unlink(app, id);
 }
 
-/// Messages dragged out of the list (as .eml files).
-pub async fn drag_messages(_ctx: &Ctx) -> ApiResult {
+/// Most messages written for one drag out of the window.
+const MAX_DRAG_OUT: usize = 200;
+
+/// Messages dragged out of the list: each is written as an .eml file into
+/// a private temporary folder and the system's own file drag is started
+/// with them, so they can be dropped on the desktop, into a file manager or
+/// onto another program. (Inside the window the folders of the sidebar take
+/// the drag as a move; the window recognises it without the files.)
+pub async fn drag_messages(ctx: &Ctx) -> ApiResult {
+    let refs: Vec<Value> = ctx.arg(0).as_array().cloned().unwrap_or_default().into_iter().take(MAX_DRAG_OUT).collect();
+    let dir = ctx.state().fresh_temp_dir()?;
+    let mut files = Vec::new();
+    let mut used = std::collections::HashSet::new();
+    for r in refs {
+        let (Some(account), Some(folder)) = (r["accountId"].as_str(), r["folder"].as_str()) else { continue };
+        if r["uid"].is_null() {
+            continue;
+        }
+        // A message that cannot be read is left out.
+        let Ok(raw) = svc::raw_message(&ctx.app, account, folder, &r["uid"]).await else { continue };
+        let subject = r["subject"].as_str().unwrap_or_default().split_whitespace().collect::<Vec<_>>().join(" ");
+        let base: String = crate::files::safe_file_name_or(&subject, "Message").chars().take(100).collect::<String>().trim().to_string();
+        let base = if base.is_empty() { "Message".to_string() } else { base };
+        let mut name = format!("{base}.eml");
+        let mut i = 2;
+        while !used.insert(name.to_lowercase()) {
+            name = format!("{base} ({i}).eml");
+            i += 1;
+        }
+        let file = dir.join(&name);
+        crate::store::write_atomic(&file, &raw)?;
+        files.push(file);
+    }
+    if files.is_empty() {
+        return Ok(Value::Null);
+    }
+    start_file_drag(ctx, files);
     Ok(Value::Null)
 }
+
+/// Start the system's file drag (on the main thread, as the platforms require).
+#[cfg(desktop)]
+fn start_file_drag(ctx: &Ctx, files: Vec<PathBuf>) {
+    let window = ctx.window.clone();
+    let _ = ctx.window.run_on_main_thread(move || {
+        let icon = drag::Image::Raw(include_bytes!("../../icons/64x64.png").to_vec());
+        let item = drag::DragItem::Files(files);
+        let done = |_result: drag::DragResult, _pos: drag::CursorPosition| {};
+        #[cfg(target_os = "linux")]
+        let result = window.gtk_window().map_err(|e| e.to_string()).and_then(|w| drag::start_drag(&w, item, icon, done, drag::Options::default()).map_err(|e| e.to_string()));
+        #[cfg(not(target_os = "linux"))]
+        let result = drag::start_drag(&window, item, icon, done, drag::Options::default()).map_err(|e| e.to_string());
+        if let Err(e) = result {
+            log::warn!("drag out failed: {e}");
+        }
+    });
+}
+
+/// Phones and tablets have no file drag out of an app.
+#[cfg(mobile)]
+fn start_file_drag(_ctx: &Ctx, _files: Vec<PathBuf>) {}
 
 /// Settings changed: the "push" setting starts or stops watchers.
 pub fn settings_changed(app: &AppHandle) {
